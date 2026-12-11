@@ -1,0 +1,13 @@
+// FlowForge database schema. Design: docs/database/schema.md
+// Models are added phase by phase (users and workspaces arrive in Phase 2).
+
+generator client {
+  provider             = "prisma-client"
+  output               = "../src/generated/prisma"
+  moduleFormat         = "esm"
+  importFileExtension  = "js"
+}
+
+datasource db {
+  provider = "mysql"
+}

@@ -1,0 +1,5 @@
+dist
+coverage
+pnpm-lock.yaml
+**/src/generated
+apps/web/src/components/ui

@@ -1,0 +1,34 @@
+{
+  "name": "@flowforge/nodes",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Built-in workflow node types: browser-safe definitions and worker-only executors",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/definitions/index.d.ts",
+      "default": "./dist/definitions/index.js"
+    },
+    "./executors": {
+      "types": "./dist/executors/index.d.ts",
+      "default": "./dist/executors/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@flowforge/config": "workspace:*",
+    "tsup": "^9.0.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@flowforge/node-sdk": "workspace:*"
+  }
+}

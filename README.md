@@ -18,12 +18,12 @@ A visual workflow automation platform, in the spirit of n8n, Zapier and Make. Us
 
 ## Tech stack
 
-| Area | Technologies |
-| --- | --- |
-| Frontend | React, TypeScript, Vite, React Flow, Tailwind CSS, shadcn/ui, Zustand, TanStack Query, React Hook Form, Zod, Socket.IO, Recharts |
-| Backend | Node.js, NestJS, TypeScript, Prisma, MySQL, Redis, BullMQ, Socket.IO, JWT with refresh token rotation, Swagger/OpenAPI |
-| Infrastructure | Docker, Docker Compose, GitHub Actions, pnpm workspaces |
-| Testing | Jest, Supertest, Playwright |
+| Area           | Technologies                                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend       | React, TypeScript, Vite, React Flow, Tailwind CSS, shadcn/ui, Zustand, TanStack Query, React Hook Form, Zod, Socket.IO, Recharts |
+| Backend        | Node.js, NestJS, TypeScript, Prisma, MySQL, Redis, BullMQ, Socket.IO, JWT with refresh token rotation, Swagger/OpenAPI           |
+| Infrastructure | Docker, Docker Compose, GitHub Actions, pnpm workspaces                                                                          |
+| Testing        | Vitest, Supertest, Playwright                                                                                                    |
 
 ## Architecture
 
@@ -76,4 +76,13 @@ How a run flows: a trigger (manual, webhook or schedule) creates an execution an
 
 ## Getting started
 
-Setup instructions will be added in Phase 1.
+Requires Node.js 22, pnpm (via Corepack) and Docker Desktop.
+
+```bash
+pnpm install
+cp .env.example .env
+docker compose up -d --wait
+pnpm dev
+```
+
+Open http://localhost:5173. Full guide: [docs/development/setup.md](docs/development/setup.md).

@@ -1,0 +1,7 @@
+{
+  "extends": "@flowforge/config/tsconfig/base.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src", "test", "tsup.config.ts"]
+}

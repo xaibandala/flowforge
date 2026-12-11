@@ -6,19 +6,22 @@ Status: STEP 3 of the planning phase. Implements the component split in [system-
 
 ## 1. Tooling Choices
 
-| Concern | Choice | Reason |
-| --- | --- | --- |
-| Package manager | pnpm workspaces, version pinned in `packageManager` | Required by spec; strict dependency isolation |
-| Node.js | 22 LTS, pinned in `.nvmrc` and `engines` | Installed on the dev machine; LTS until 2027 |
-| Task running | `pnpm -r` (topological order) | Enough for 3 apps and 6 packages. Turborepo can be added later if build times hurt; not needed now |
-| Shared package builds | `tsup`, output ESM + CJS + type declarations | Vite consumes ESM, NestJS and Jest consume CJS (R16) |
-| API / worker builds | Nest CLI with the SWC builder | Fast builds, standard NestJS layout |
-| Web build | Vite | Required by spec |
-| Unit / integration tests | Jest with `@swc/jest` (backend and packages); Vitest is **not** added, to keep one test runner | One test runner across the backend and packages |
-| Frontend component tests | Jest + React Testing Library | Same runner everywhere |
-| End-to-end tests | Playwright in a top-level `e2e/` folder | Tests span the whole stack, not just `web` |
-| Lint / format | ESLint (flat config) + Prettier, shared from `packages/config` | One style everywhere |
-| Routing (web) | React Router | Not listed in the spec but a router is required; React Router is the most common choice |
+| Concern                  | Choice                                                               | Reason                                                                                             |
+| ------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Package manager          | pnpm workspaces, version pinned in `packageManager`                  | Required by spec; strict dependency isolation                                                      |
+| Node.js                  | 22 LTS, pinned in `.nvmrc` and `engines`                             | Installed on the dev machine; LTS until 2027                                                       |
+| Task running             | `pnpm -r` (topological order)                                        | Enough for 3 apps and 6 packages. Turborepo can be added later if build times hurt; not needed now |
+| Module system            | ES modules everywhere ([ADR-0005](decisions/0005-esm-and-vitest.md)) | NestJS 12 is ESM-only; one module system removes R16                                               |
+| TypeScript               | 6.0                                                                  | TypeScript 7 lacks the compiler API that ESLint, tsup and the Nest CLI need (ADR-0005)             |
+| Shared package builds    | `tsup`, output ESM + type declarations                               | One build per package                                                                              |
+| API / worker builds      | Nest CLI with the SWC builder (ESM output, decorator metadata)       | Fast builds, standard NestJS layout                                                                |
+| Web build                | Vite                                                                 | Required by spec                                                                                   |
+| Unit / integration tests | Vitest everywhere; `unplugin-swc` for NestJS tests                   | One runner for frontend, backend and packages; native ESM (ADR-0005)                               |
+| Frontend component tests | Vitest + React Testing Library + jsdom                               | Same runner everywhere                                                                             |
+| Database client          | Prisma 7 with the MariaDB driver adapter                             | Prisma 7 requires a driver adapter; this is the one it supports for MySQL                          |
+| End-to-end tests         | Playwright in a top-level `e2e/` folder                              | Tests span the whole stack, not just `web`                                                         |
+| Lint / format            | ESLint (flat config) + Prettier, shared from `packages/config`       | One style everywhere                                                                               |
+| Routing (web)            | React Router                                                         | Not listed in the spec but a router is required; React Router is the most common choice            |
 
 Package scope: `@flowforge/*`.
 
@@ -128,13 +131,13 @@ flowforge/
 
 ### Changes from the initial suggestion in development.md
 
-| Change | Reason |
-| --- | --- |
-| Added `packages/nodes` | Keeps `node-sdk` to interfaces only, and separates browser-safe node definitions from worker-only executors |
-| Added `packages/database` | The Prisma schema and client are used by both `api` and `worker`; one copy, one migration history |
-| Added `packages/server-common` | Encryption, config, logging and queue contracts are needed by both server apps and must not run in the browser |
-| Added top-level `e2e/` | End-to-end tests exercise web, api and worker together |
-| Added `docs/engine/`, `docs/development/`, `docs/security/`, `docs/testing/` | Match the documentation list in development.md section 15 |
+| Change                                                                       | Reason                                                                                                         |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Added `packages/nodes`                                                       | Keeps `node-sdk` to interfaces only, and separates browser-safe node definitions from worker-only executors    |
+| Added `packages/database`                                                    | The Prisma schema and client are used by both `api` and `worker`; one copy, one migration history              |
+| Added `packages/server-common`                                               | Encryption, config, logging and queue contracts are needed by both server apps and must not run in the browser |
+| Added top-level `e2e/`                                                       | End-to-end tests exercise web, api and worker together                                                         |
+| Added `docs/engine/`, `docs/development/`, `docs/security/`, `docs/testing/` | Match the documentation list in development.md section 15                                                      |
 
 ---
 
@@ -177,12 +180,12 @@ Rules (enforced with ESLint import restrictions):
 
 ## 4. Root Scripts
 
-| Script | Does |
-| --- | --- |
-| `pnpm dev` | Start Docker services check, build packages in watch mode, run web, api and worker in watch mode |
-| `pnpm build` | Build all packages and apps in dependency order |
-| `pnpm test` | Unit and integration tests in all packages and apps |
-| `pnpm test:e2e` | Playwright tests against a running stack |
-| `pnpm lint` / `pnpm format` | ESLint / Prettier |
-| `pnpm typecheck` | `tsc --noEmit` across the workspace |
-| `pnpm db:migrate` / `pnpm db:seed` / `pnpm db:studio` | Prisma commands through `@flowforge/database` |
+| Script                                                | Does                                                                                             |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `pnpm dev`                                            | Start Docker services check, build packages in watch mode, run web, api and worker in watch mode |
+| `pnpm build`                                          | Build all packages and apps in dependency order                                                  |
+| `pnpm test`                                           | Unit and integration tests in all packages and apps                                              |
+| `pnpm test:e2e`                                       | Playwright tests against a running stack                                                         |
+| `pnpm lint` / `pnpm format`                           | ESLint / Prettier                                                                                |
+| `pnpm typecheck`                                      | `tsc --noEmit` across the workspace                                                              |
+| `pnpm db:migrate` / `pnpm db:seed` / `pnpm db:studio` | Prisma commands through `@flowforge/database`                                                    |

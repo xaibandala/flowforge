@@ -33,6 +33,7 @@ The application should feel like a real SaaS product.
 # 2. TECHNOLOGY STACK
 
 ## Frontend
+
 - React
 - TypeScript
 - Vite
@@ -47,6 +48,7 @@ The application should feel like a real SaaS product.
 - Recharts
 
 ## Backend
+
 - Node.js
 - NestJS
 - TypeScript
@@ -63,13 +65,14 @@ The application should feel like a real SaaS product.
 - Nodemailer for email (SMTP provider configurable via environment variables)
 
 ## Infrastructure
+
 - Docker
 - Docker Compose
 - Redis
 - MySQL
 - Mailpit (local SMTP server for development email testing)
 - GitHub Actions
-- Jest
+- Vitest (replaces Jest, see docs/architecture/decisions/0005-esm-and-vitest.md)
 - Supertest
 - Playwright
 
@@ -105,6 +108,7 @@ Scheduled triggers must be registered so that running multiple API or worker ins
 # 4. CORE FEATURES
 
 ## Authentication and User Management
+
 - User registration
 - Login and logout
 - JWT access tokens
@@ -117,12 +121,14 @@ Scheduled triggers must be registered so that running multiple API or worker ins
 - Role-based access control
 
 Workspace roles:
+
 - Owner
 - Admin
 - Editor
 - Viewer
 
 ## Workflow Management
+
 - Create workflow
 - Edit workflow
 - Delete workflow
@@ -136,12 +142,14 @@ Workspace roles:
 - Workflow folders or tags
 
 Workflow statuses:
+
 - Draft
 - Active
 - Inactive
 - Archived
 
 Workflow lifecycle and versioning rules:
+
 - Every workflow has one editable draft graph.
 - Publishing creates a new immutable `WorkflowVersion` containing a snapshot of the draft graph.
 - A workflow can only be activated if it has at least one published version.
@@ -155,6 +163,7 @@ Workflow lifecycle and versioning rules:
 Use React Flow.
 
 The editor must support:
+
 - Drag-and-drop nodes
 - Connecting nodes
 - Custom node components
@@ -173,11 +182,13 @@ The editor must support:
 Node categories:
 
 ### Trigger Nodes
+
 - Manual Trigger
 - Webhook Trigger
 - Schedule Trigger
 
 ### Action Nodes
+
 - HTTP Request
 - Send Email
 - Log Message
@@ -189,12 +200,14 @@ Transform Data must not execute user-written JavaScript or any arbitrary code. I
 Database Query (post-MVP) may only connect to external databases configured by the user through stored credentials. It must never access FlowForge's own database. Queries must be parameterized, read-only by default, and subject to timeouts and row limits.
 
 ### Logic Nodes
+
 - IF / ELSE
 - Switch
 - Merge
 - Delay
 
 ### Utility Nodes
+
 - Set Variables
 - JSON Parser
 - Error Handler
@@ -210,6 +223,7 @@ Node configuration fields may reference data from the trigger and from previousl
 - `{{ $vars.customerName }}`
 
 Requirements:
+
 - Expressions are evaluated on the backend only, by a safe evaluator (no `eval`, no `Function`, no access to Node.js globals).
 - Only path access, literals, and a small whitelisted set of helper functions are supported.
 - Expressions may only reference nodes that are upstream of the current node.
@@ -245,6 +259,7 @@ Design a backend workflow execution engine that can:
 - Record execution logs
 
 Execution statuses:
+
 - Pending
 - Queued
 - Running
@@ -254,6 +269,7 @@ Execution statuses:
 - Cancelled
 
 Node execution statuses:
+
 - Pending
 - Running
 - Waiting
@@ -263,11 +279,13 @@ Node execution statuses:
 - Cancelled
 
 Branching and merge rules:
+
 - IF / ELSE and Switch nodes activate only the matching output branch(es). Every node reachable only through inactive branches is marked Skipped.
 - A node with multiple incoming edges runs once all of its upstream nodes have finished (Success or Skipped). It is Skipped if all of its upstream nodes were Skipped.
 - The Merge node defines how multiple inputs are combined (for example: append, combine by key, wait for all active inputs).
 
 Resumable execution:
+
 - Executions must be resumable. A Delay node, or any node in the Waiting status, must not keep a worker busy.
 - When an execution must wait, the engine saves the execution state (completed node outputs and pending nodes) to the database and schedules a BullMQ delayed job to resume it.
 - A resumed execution continues from the saved state and does not re-run completed nodes.
@@ -277,6 +295,7 @@ Implement a node execution interface that allows additional node types to be add
 Example conceptual interface:
 
 NodeExecutor:
+
 - validate()
 - execute()
 - getInputSchema()
@@ -293,6 +312,7 @@ Explain the execution algorithm before implementing it.
 Use Redis and BullMQ.
 
 Implement:
+
 - Workflow execution queues
 - Background workers
 - Job retries
@@ -330,6 +350,7 @@ Design a normalized database schema for:
 - Email Verification and Password Reset Tokens
 
 For each table, provide:
+
 - Fields
 - Data types
 - Primary keys
@@ -343,6 +364,7 @@ Use appropriate timestamps.
 Explain important database design decisions.
 
 Graph storage (single source of truth):
+
 - The workflow graph (nodes, edges, node configurations, canvas positions) is stored as a validated JSON document.
 - `Workflows` holds the current editable draft graph.
 - `WorkflowVersions` holds immutable published graph snapshots.
@@ -350,6 +372,7 @@ Graph storage (single source of truth):
 - Do not also store the graph in separate node and edge tables. The JSON structure is validated with a shared Zod schema.
 
 Roles and permissions:
+
 - Workspace roles (Owner, Admin, Editor, Viewer) are a fixed enum on `WorkspaceMembers`.
 - The role-to-permission mapping lives in code (a typed permission map), not in database tables. Custom roles are out of scope.
 
@@ -364,6 +387,7 @@ Design RESTful API endpoints for the groups below.
 All workspace-owned resources are scoped under `/api/v1/workspaces/:workspaceId/...` so that workspace authorization is explicit in every request. In the list below, `{ws}` means `/api/v1/workspaces/:workspaceId`.
 
 Authentication:
+
 - POST /api/v1/auth/register
 - POST /api/v1/auth/login
 - POST /api/v1/auth/logout
@@ -375,10 +399,12 @@ Authentication:
 - GET /api/v1/auth/me
 
 User profile:
+
 - PATCH /api/v1/users/me
 - POST /api/v1/users/me/change-password
 
 Workspaces:
+
 - GET /api/v1/workspaces
 - POST /api/v1/workspaces
 - GET {ws}
@@ -386,6 +412,7 @@ Workspaces:
 - DELETE {ws}
 
 Workspace members and invitations:
+
 - GET {ws}/members
 - PATCH {ws}/members/:memberId (change role)
 - DELETE {ws}/members/:memberId
@@ -395,6 +422,7 @@ Workspace members and invitations:
 - POST /api/v1/invitations/:token/accept
 
 Workflows:
+
 - GET {ws}/workflows
 - POST {ws}/workflows
 - GET {ws}/workflows/:workflowId
@@ -408,11 +436,13 @@ Workflows:
 - POST {ws}/workflows/:workflowId/validate
 
 Workflow versions:
+
 - GET {ws}/workflows/:workflowId/versions
 - GET {ws}/workflows/:workflowId/versions/:versionId
 - POST {ws}/workflows/:workflowId/versions/:versionId/restore (copy into draft)
 
 Executions:
+
 - GET {ws}/executions
 - GET {ws}/executions/:executionId
 - GET {ws}/executions/:executionId/logs
@@ -420,9 +450,11 @@ Executions:
 - POST {ws}/executions/:executionId/retry
 
 Webhooks (public, signature-verified):
+
 - POST /api/v1/webhooks/:webhookId
 
 Credentials:
+
 - GET {ws}/credentials
 - POST {ws}/credentials
 - GET {ws}/credentials/:credentialId (metadata only, never secret values)
@@ -430,16 +462,20 @@ Credentials:
 - DELETE {ws}/credentials/:credentialId
 
 Node registry and integrations:
+
 - GET /api/v1/node-types (node catalog with configuration schemas)
 - GET /api/v1/credential-types
 
 Audit logs:
+
 - GET {ws}/audit-logs
 
 Dashboard:
+
 - GET {ws}/stats (execution counts, success rate, recent failures)
 
 Webhook requirements:
+
 - Signature verification uses the raw request body (configure NestJS to keep the raw body for this route).
 - Support an optional idempotency key header to prevent duplicate executions.
 - Return quickly after queueing the execution; never wait for the workflow to finish.
@@ -447,6 +483,7 @@ Webhook requirements:
 You may add, remove, or adjust endpoints if there is a better RESTful design.
 
 For each endpoint, specify:
+
 - HTTP method
 - URL
 - Purpose
@@ -493,6 +530,7 @@ Do not expose secrets in logs or execution results.
 Create a professional SaaS dashboard.
 
 Design direction:
+
 - Modern developer-focused interface
 - Clean and minimal layout
 - Professional dark/light mode
@@ -538,6 +576,7 @@ The interface must be intuitive and professional enough for a portfolio demonstr
 Implement a comprehensive testing strategy.
 
 Unit Tests:
+
 - Node executors
 - Workflow validation
 - Workflow graph traversal
@@ -550,6 +589,7 @@ Unit Tests:
 - Authorization guards
 
 Integration Tests:
+
 - REST API endpoints
 - Database operations
 - BullMQ queue processing
@@ -557,6 +597,7 @@ Integration Tests:
 - Webhook triggers
 
 End-to-End Tests:
+
 - Registration and login
 - Create workflow
 - Connect nodes
@@ -576,26 +617,26 @@ Suggested initial structure:
 
 flowforge/
 ├── apps/
-│   ├── web/
-│   ├── api/
-│   └── worker/
+│ ├── web/
+│ ├── api/
+│ └── worker/
 ├── packages/
-│   ├── shared-types/
-│   ├── workflow-core/
-│   ├── node-sdk/
-│   └── config/
+│ ├── shared-types/
+│ ├── workflow-core/
+│ ├── node-sdk/
+│ └── config/
 ├── infrastructure/
-│   ├── docker/
-│   └── scripts/
+│ ├── docker/
+│ └── scripts/
 ├── docs/
-│   ├── architecture/
-│   ├── database/
-│   ├── api/
-│   ├── features/
-│   ├── development/
-│   ├── security/
-│   ├── testing/
-│   └── deployment/
+│ ├── architecture/
+│ ├── database/
+│ ├── api/
+│ ├── features/
+│ ├── development/
+│ ├── security/
+│ ├── testing/
+│ └── deployment/
 ├── docker-compose.yml
 ├── pnpm-workspace.yaml
 ├── package.json
@@ -629,6 +670,7 @@ Phase 15: Docker and Deployment
 Phase 16: Portfolio Documentation
 
 For each phase, provide:
+
 - Objectives
 - Features
 - Tasks
@@ -668,6 +710,7 @@ Follow these rules throughout the project.
 Maintain project documentation.
 
 Create:
+
 - docs/README.md
 - docs/architecture/system-architecture.md
 - docs/architecture/decisions/
@@ -684,12 +727,14 @@ Create a root README.md for the portfolio.
 The documentation must reflect the actual implementation.
 
 Before implementing any feature:
+
 1. Review the relevant documentation.
 2. Check the current architecture.
 3. Identify dependencies.
 4. Plan the implementation.
 
 After implementing any feature:
+
 1. Update the documentation.
 2. Update the progress tracker.
 3. Record important architectural decisions.
@@ -737,6 +782,7 @@ Wait for my approval before proceeding to Phase 1 implementation.
 When I approve, guide me through the implementation one phase at a time.
 
 For every implementation phase:
+
 - Explain what we are building.
 - Provide the exact files to create or modify.
 - Generate complete code for those files.

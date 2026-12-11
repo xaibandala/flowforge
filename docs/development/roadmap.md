@@ -6,13 +6,13 @@ Status: STEP 7 of the planning phase. Phase order follows development.md section
 
 ## Milestones
 
-| Milestone | After phase | What can be demonstrated |
-| --- | --- | --- |
-| **M1 Foundation** | 2 | Register, log in, switch workspaces, invite a member |
-| **M2 Editor** | 5 | Build, save, validate and publish a workflow in the visual editor |
-| **M3 First run** | 8 | Run a workflow from the editor; nodes run in the worker; results stored |
-| **M4 Automation** | 11 | Webhook and scheduled workflows with live monitoring and history (**MVP complete**) |
-| **M5 Production** | 16 | Credentials, hardening, full test suite, deployed public demo, portfolio docs |
+| Milestone         | After phase | What can be demonstrated                                                            |
+| ----------------- | ----------- | ----------------------------------------------------------------------------------- |
+| **M1 Foundation** | 2           | Register, log in, switch workspaces, invite a member                                |
+| **M2 Editor**     | 5           | Build, save, validate and publish a workflow in the visual editor                   |
+| **M3 First run**  | 8           | Run a workflow from the editor; nodes run in the worker; results stored             |
+| **M4 Automation** | 11          | Webhook and scheduled workflows with live monitoring and history (**MVP complete**) |
+| **M5 Production** | 16          | Credentials, hardening, full test suite, deployed public demo, portfolio docs       |
 
 ---
 
@@ -39,12 +39,13 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Features:** none user-facing.
 
 **Tasks**
+
 1. Root: `package.json` (pnpm pinned), `pnpm-workspace.yaml`, `.nvmrc`, `.editorconfig`, `.gitattributes` (LF), `.env.example`.
 2. `packages/config`: tsconfig bases (`base`, `node`, `react`), ESLint flat config with import-boundary rules, Prettier.
 3. Create all packages with `tsup` builds and one exported placeholder function each, and all apps (Vite React, NestJS api, NestJS worker context).
-4. Prove the cross-package import works in web (ESM), api and worker (CJS) and Jest (R16).
+4. Prove the cross-package import works in web, api, worker and tests (R16; all ES modules per ADR-0005).
 5. `docker-compose.yml` with MySQL 8.4, Redis 7 (AOF), Mailpit; health checks.
-6. `packages/database`: Prisma setup, empty initial migration, client export.
+6. `packages/database`: Prisma setup and client export. (Prisma cannot create an empty migration, so the first migration is created with the Phase 2 tables.)
 7. `packages/server-common`: env schema (Zod) and config loader, pino logger factory.
 8. API: `/health/live`, `/health/ready`, global exception filter and error format, request ID, Helmet, CORS, Swagger.
 9. Worker: boots, connects to Redis, logs ready.
@@ -57,6 +58,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Dependencies:** none.
 
 **Acceptance criteria**
+
 - Fresh clone → `pnpm install` → `docker compose up -d` → `pnpm dev` starts web (5173), api (3000), worker with no errors.
 - `GET /health/ready` returns 200 when MySQL and Redis are up and 503 when either is stopped.
 - Web shows the app shell with working dark/light toggle.
@@ -76,6 +78,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Features:** register, verify email, log in/out, refresh rotation, forgot/reset password, profile, workspaces, members, invitations, ownership transfer, audit logging foundation, rate limiting.
 
 **Tasks**
+
 1. Prisma models and migration: users, refresh_tokens, user_tokens, workspaces, workspace_members, workspace_invitations, audit_logs.
 2. `AuthModule`: Argon2id, JWT access tokens, refresh token families with reuse detection, cookie handling, Origin check.
 3. Mail sending through Nodemailer → Mailpit; email templates (verification, reset, invitation).
@@ -89,6 +92,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Dependencies:** Phase 1.
 
 **Acceptance criteria**
+
 - Endpoints A1–A9, U1–U2, W1–W6, M1–M8 behave as in the API spec, including the error codes.
 - Reusing a rotated refresh token revokes the family and logs `auth.token_reuse_detected`.
 - A user from workspace A gets 404 for every workspace B endpoint.
@@ -109,6 +113,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Features:** create, read, update (with revision check), delete, duplicate, archive/restore, tags, search and filters, publish and versions (without trigger syncing yet).
 
 **Tasks**
+
 1. Graph Zod schema (v1) in `shared-types`.
 2. Prisma: workflows, workflow_versions, tags, workflow_tags.
 3. `WorkflowsModule`: endpoints F1–F6, F8 (publish without trigger sync), F11–F12, V1–V3, G1–G4.
@@ -119,6 +124,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Dependencies:** Phase 2.
 
 **Acceptance criteria**
+
 - Saving with a stale `expectedRevision` returns 409 `WORKFLOW_REVISION_CONFLICT`.
 - Publishing creates version N+1 with an immutable graph; restore copies a version into the draft.
 - Viewers can list and open workflows but every write returns 403.
@@ -137,6 +143,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Features:** React Flow canvas, node library (from `@flowforge/nodes` definitions), custom node components per category, config panel with forms generated from config schemas, connect/delete edges, zoom, pan, minimap, controls, undo/redo, auto-layout, keyboard shortcuts, save with unsaved-changes guard, rename node with expression reference updates.
 
 **Tasks**
+
 1. `node-sdk` interfaces and `nodes` **definitions** for every MVP node (executors come in Phase 7).
 2. Zustand editor store: graph state, selection, history stack (undo/redo), dirty flag.
 3. Canvas components; handle rendering from node definitions (IF true/false, Switch cases, Merge inputs).
@@ -150,6 +157,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Dependencies:** Phase 3.
 
 **Acceptance criteria**
+
 - Every MVP node can be dragged in, connected, configured and saved; reopening shows the same graph.
 - Undo/redo covers add, delete, move, connect and config edits (at least 50 steps).
 - Connections to a trigger's input or duplicate edges are refused in the UI.
@@ -169,6 +177,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Features:** save-time warnings and publish-time errors (engine doc §4), expression parsing and upstream-reference checks, validation shown on the canvas.
 
 **Tasks**
+
 1. `workflow-core`: graph validator, Kahn topological sort with cycle reporting, reachability.
 2. Expression parser (AST) and reference extraction (evaluator comes in Phase 6).
 3. API: F7 validate; F2/F4 return warnings; F8 publish rejects with 422.
@@ -179,6 +188,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Dependencies:** Phase 4.
 
 **Acceptance criteria**
+
 - Every validation error code in engine doc §4.2 is produced by a test graph and shown in the editor at the right node.
 - Publishing an invalid workflow returns 422 with the same issues the editor shows.
 - Expressions referencing a downstream or unknown node are errors.
@@ -196,6 +206,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Features:** planning, run loop, edge activation and skipping, inputs and Merge semantics, expression evaluator, timeouts, node retries, `onError` modes, wait/resume, cancellation, execution retry, event emission.
 
 **Tasks**
+
 1. Ports: `ExecutionStore`, `EventPublisher`, `NodeRegistry`, `Clock`.
 2. Planner and run loop (engine doc §5).
 3. Expression evaluator with limits and safe property access.
@@ -207,6 +218,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Dependencies:** Phase 5.
 
 **Acceptance criteria**
+
 - All engine fixtures pass, including crash-and-redelivery after every node (no node with `SUCCESS` runs twice).
 - Expression evaluator rejects every attack string in the test list and enforces its limits.
 - Engine coverage ≥ 90 % lines and branches.
@@ -224,6 +236,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Features:** executors for every MVP node (see [mvp-scope.md](mvp-scope.md); Send Email comes in Phase 12 with credentials); SSRF-safe HTTP client; credential resolver interface (implemented in Phase 12); registry assembly.
 
 **Tasks**
+
 1. `packages/nodes/src/executors/**` for each MVP node.
 2. Worker adapters: `SafeHttpClient` (R5: resolve-check-pin, redirect re-check, size and time limits).
 3. `NodeRegistry` built from definitions + executors; registry completeness test (every definition has an executor).
@@ -233,6 +246,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Dependencies:** Phase 6.
 
 **Acceptance criteria**
+
 - Each executor has unit tests for success, invalid input and failure paths.
 - SSRF tests block: `127.0.0.1`, `localhost`, `10/8`, `172.16/12`, `192.168/16`, `169.254.169.254`, `[::1]`, `[::ffff:127.0.0.1]`, decimal and octal IP forms, DNS names resolving to private IPs, and redirects to any of these.
 - HTTP node honors timeout and response size limits.
@@ -250,6 +264,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Features:** `executions` queue, producer in API, processor in worker, Prisma `ExecutionStore`, manual and test runs (F13), priorities, queue retries, reconciliation task, cancel (E5) and retry (E6), basic execution result display in the editor.
 
 **Tasks**
+
 1. Prisma: executions, node_executions, execution_logs.
 2. `server-common`: queue names and job payload types.
 3. API `ExecutionsModule`: F13, E1–E6 (list and details basic; full UI in Phase 11).
@@ -261,6 +276,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Dependencies:** Phase 7.
 
 **Acceptance criteria**
+
 - Manual run of `Manual Trigger → HTTP Request → IF → Log` completes and stores every node result.
 - Killing the worker mid-execution and restarting it finishes the execution without re-running completed nodes.
 - Deleting the BullMQ job of a `QUEUED` execution: reconciliation requeues it within its interval.
@@ -284,6 +300,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Dependencies:** Phase 8.
 
 **Acceptance criteria**
+
 - Signed request → 202 and an execution with the request as trigger output.
 - Bad signature, old timestamp, inactive workflow, oversized body each return the documented error.
 - Same `Idempotency-Key` twice → one execution, same `executionId` returned.
@@ -304,6 +321,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Dependencies:** Phase 9.
 
 **Acceptance criteria**
+
 - A 1-minute schedule fires once per minute with two worker instances running.
 - Deactivate stops firing; republish with a new cron updates the scheduler.
 - Deleting a scheduler from Redis by hand: reconciliation restores it.
@@ -323,6 +341,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Dependencies:** Phase 10.
 
 **Acceptance criteria**
+
 - Running a workflow updates node statuses on the canvas live without refresh.
 - Disconnecting the network mid-run and reconnecting shows the correct final state.
 - A user removed from a workspace stops receiving its events immediately.
@@ -343,6 +362,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 **Dependencies:** Phase 11.
 
 **Acceptance criteria**
+
 - Secrets never appear in any API response, node output, log row, Redis job or application log (checked by a test that searches for a known secret value after a run).
 - Deleting a credential in use returns 409 with the workflows that use it.
 - Rotating the master key (new key version + re-encryption script) keeps all credentials working.

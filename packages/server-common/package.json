@@ -1,0 +1,33 @@
+{
+  "name": "@flowforge/server-common",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Server-only shared code: environment config, logging, encryption, queue contracts",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@flowforge/config": "workspace:*",
+    "@types/node": "^22.20.8",
+    "tsup": "^9.0.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@flowforge/shared-types": "workspace:*",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  }
+}

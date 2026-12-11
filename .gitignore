@@ -31,3 +31,9 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Generated Prisma client
+packages/database/src/generated/
+
+# Crash dumps from Git Bash
+*.stackdump

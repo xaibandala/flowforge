@@ -1,0 +1,48 @@
+import { Test } from '@nestjs/testing';
+import { parseEnv } from '@flowforge/server-common';
+import { Redis } from 'ioredis';
+import { describe, expect, it } from 'vitest';
+import { ENV } from '../src/infrastructure.module.js';
+import { StartupService, WorkerStartupError } from '../src/startup.service.js';
+import { WorkerModule } from '../src/worker.module.js';
+
+const env = parseEnv({
+  NODE_ENV: 'test',
+  LOG_LEVEL: 'fatal',
+  APP_URL: 'http://localhost:5173',
+  DATABASE_URL: 'mysql://test:test@localhost:3306/test',
+  REDIS_URL: 'redis://localhost:6379',
+  JWT_ACCESS_SECRET: 'x'.repeat(32),
+});
+
+async function createContext(ping: () => Promise<string>) {
+  const moduleRef = await Test.createTestingModule({ imports: [WorkerModule] })
+    .overrideProvider(ENV)
+    .useValue(env)
+    .overrideProvider(Redis)
+    .useValue({ ping, quit: async () => 'OK' })
+    .compile();
+  return moduleRef;
+}
+
+describe('worker startup', () => {
+  it('boots when Redis answers', async () => {
+    const moduleRef = await createContext(async () => 'PONG');
+    await expect(moduleRef.init()).resolves.toBeDefined();
+    await moduleRef.close();
+  });
+
+  it('fails startup when Redis is unreachable', async () => {
+    const moduleRef = await createContext(async () => {
+      throw new Error('connection refused');
+    });
+    await expect(moduleRef.init()).rejects.toThrow('connection refused');
+    await moduleRef.close();
+  });
+
+  it('gives up when Redis does not answer in time', async () => {
+    const moduleRef = await createContext(() => new Promise(() => undefined));
+    const startup = moduleRef.get(StartupService);
+    await expect(startup.waitForRedis(50)).rejects.toBeInstanceOf(WorkerStartupError);
+  });
+});

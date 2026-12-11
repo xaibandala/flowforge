@@ -1,0 +1,74 @@
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { z } from 'zod';
+
+/**
+ * Environment variables shared by api and worker. The process refuses to start
+ * when any value is missing or invalid (docs/architecture/system-architecture.md §7).
+ */
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  APP_URL: z.url(),
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  DEMO_MODE: z.stringbool().default(false),
+
+  DATABASE_URL: z.string().startsWith('mysql://', 'DATABASE_URL must be a mysql:// URL'),
+  REDIS_URL: z.string().regex(/^rediss?:\/\//, 'REDIS_URL must be a redis:// or rediss:// URL'),
+
+  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
+
+  SMTP_HOST: z.string().min(1).default('localhost'),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+  MAIL_FROM: z.string().min(3).default('FlowForge <no-reply@flowforge.local>'),
+
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export class InvalidEnvironmentError extends Error {
+  constructor(readonly issues: string[]) {
+    super(`Invalid environment configuration:\n  - ${issues.join('\n  - ')}`);
+    this.name = 'InvalidEnvironmentError';
+  }
+}
+
+/**
+ * Validates environment variables. Error messages name the variable and the rule,
+ * never the value, so secrets are not printed.
+ */
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    throw new InvalidEnvironmentError(
+      result.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`),
+    );
+  }
+  return result.data;
+}
+
+/**
+ * Loads the nearest `.env` file from `startDir` upwards, if one exists.
+ * Variables already set in the process environment are not overwritten.
+ * In production, configuration comes from the real environment and no file is needed.
+ */
+export function loadDotEnvFile(startDir: string = process.cwd()): string | undefined {
+  let dir = startDir;
+  for (;;) {
+    const candidate = join(dir, '.env');
+    if (existsSync(candidate)) {
+      process.loadEnvFile(candidate);
+      return candidate;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
+/** Loads `.env` (when present) and validates the process environment. */
+export function loadEnv(): Env {
+  loadDotEnvFile();
+  return parseEnv(process.env);
+}
