@@ -221,14 +221,14 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 
 **Objectives:** real executors for MVP nodes, with security-critical capabilities.
 
-**Features:** executors for every MVP node; SSRF-safe HTTP client; mailer; credential resolver interface; registry assembly.
+**Features:** executors for every MVP node (see [mvp-scope.md](mvp-scope.md); Send Email comes in Phase 12 with credentials); SSRF-safe HTTP client; credential resolver interface (implemented in Phase 12); registry assembly.
 
 **Tasks**
 1. `packages/nodes/src/executors/**` for each MVP node.
-2. Worker adapters: `SafeHttpClient` (R5: resolve-check-pin, redirect re-check, size and time limits), `Mailer`.
+2. Worker adapters: `SafeHttpClient` (R5: resolve-check-pin, redirect re-check, size and time limits).
 3. `NodeRegistry` built from definitions + executors; registry completeness test (every definition has an executor).
 
-**Files:** `packages/nodes/src/executors/**`, `apps/worker/src/adapters/{safe-http,mailer}/**`.
+**Files:** `packages/nodes/src/executors/**`, `apps/worker/src/adapters/safe-http/**`.
 
 **Dependencies:** Phase 6.
 
@@ -237,7 +237,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 - SSRF tests block: `127.0.0.1`, `localhost`, `10/8`, `172.16/12`, `192.168/16`, `169.254.169.254`, `[::1]`, `[::ffff:127.0.0.1]`, decimal and octal IP forms, DNS names resolving to private IPs, and redirects to any of these.
 - HTTP node honors timeout and response size limits.
 
-**Tests:** unit (executors with fake context); integration (HTTP client against a local test server; mailer against Mailpit).
+**Tests:** unit (executors with fake context); integration (HTTP client against a local test server).
 
 **Phase DoD:** `docs/security/security.md` SSRF section written.
 
@@ -338,7 +338,7 @@ The per-phase "Definition of Done" below lists only what is specific to that pha
 
 **Objectives:** use external services securely.
 
-**Features:** AES-256-GCM credential encryption with key versions, credential CRUD (C1–C6), credential types (SMTP, HTTP Basic, Bearer, API key header), `CredentialResolver` in worker, credential pickers in node config, Integrations page (N1, N2), secret redaction in outputs and logs.
+**Features:** AES-256-GCM credential encryption with key versions, credential CRUD (C1–C6), credential types (SMTP, HTTP Basic, Bearer, API key header), `CredentialResolver` in worker, credential pickers in node config, Send Email node with worker `Mailer` adapter, Integrations page (N1, N2), secret redaction in outputs and logs.
 
 **Dependencies:** Phase 11.
 
