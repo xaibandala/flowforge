@@ -1,6 +1,6 @@
 # Development Setup
 
-How to run FlowForge locally. Verified on Windows 11 in Phase 1 (2026-12-12).
+How to run FlowForge locally. Phase 1 and Phase 2 regression checks verified on Windows 11 (2026-12-12).
 
 ---
 
@@ -28,12 +28,13 @@ How to run FlowForge locally. Verified on Windows 11 in Phase 1 (2026-12-12).
 pnpm install
 cp .env.example .env          # then adjust ports if needed (section 4)
 docker compose up -d --wait   # MySQL, Redis, Mailpit; waits until healthy
+pnpm db:deploy                # apply committed database migrations
 pnpm dev                      # builds shared packages, then runs web, api and worker in watch mode
 ```
 
-Then open http://localhost:5173. The dashboard's **System status** card shows API, MySQL and Redis as Operational.
+Then open http://localhost:5173 and create an account. Open Mailpit to follow the verification link. After sign-in, the dashboard's **System status** card shows API, MySQL and Redis as Operational.
 
-Database migrations (`pnpm db:migrate`) and seed data start in Phase 2 and Phase 3.
+The Phase 2 migration creates the identity, workspace and audit tables. Seed data is planned for Phase 3.
 
 ---
 
@@ -72,16 +73,17 @@ If another project already uses a port, change it in `.env` and run `docker comp
 
 ## 5. Commands
 
-| Command                             | Does                                                        |
-| ----------------------------------- | ----------------------------------------------------------- |
-| `pnpm dev`                          | Build packages, then watch-run every package and app        |
-| `pnpm build`                        | Build everything in dependency order                        |
-| `pnpm test`                         | Vitest in every package and app                             |
-| `pnpm lint` / `pnpm format`         | ESLint / Prettier (write)                                   |
-| `pnpm format:check`                 | Prettier check (used in CI)                                 |
-| `pnpm typecheck`                    | `tsc --noEmit` everywhere (run `pnpm build:packages` first) |
-| `pnpm --filter @flowforge/api test` | Tests for one package or app                                |
-| `docker compose down`               | Stop services (`-v` also deletes their data)                |
+| Command                             | Does                                                                  |
+| ----------------------------------- | --------------------------------------------------------------------- |
+| `pnpm dev`                          | Build packages, then watch-run every package and app                  |
+| `pnpm build`                        | Build everything in dependency order                                  |
+| `pnpm test:integration`             | Migrate the dedicated test database and test auth/workspace endpoints |
+| `pnpm test`                         | Vitest in every package and app                                       |
+| `pnpm lint` / `pnpm format`         | ESLint / Prettier (write)                                             |
+| `pnpm format:check`                 | Prettier check (used in CI)                                           |
+| `pnpm typecheck`                    | `tsc --noEmit` everywhere (run `pnpm build:packages` first)           |
+| `pnpm --filter @flowforge/api test` | Tests for one package or app                                          |
+| `docker compose down`               | Stop services (`-v` also deletes their data)                          |
 
 ---
 

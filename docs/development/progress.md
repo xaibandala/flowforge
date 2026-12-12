@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phase 1 complete (2026-12-12). Waiting for approval to start Phase 2.**
+**Phase 2 implemented and regression-tested locally (2026-12-12), on `phase-2/auth-workspaces`. Next: Phase 3 (Workflow CRUD).**
 
 ## Planning (STEPS 1–9)
 
@@ -15,7 +15,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | Phase                               | Status      |
 | ----------------------------------- | ----------- |
 | 1 Project setup and architecture    | Done        |
-| 2 Authentication and workspaces     | Not started |
+| 2 Authentication and workspaces     | Done        |
 | 3 Workflow CRUD                     | Not started |
 | 4 Visual workflow builder           | Not started |
 | 5 Workflow validation               | Not started |
@@ -60,6 +60,35 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 - No initial migration: Prisma cannot create an empty one. The first migration comes with the Phase 2 tables.
 - Package placeholders (`node-sdk`, `workflow-core`, `nodes`) export only small constants until their phases.
 - The CI workflow has not run yet; it runs on the first push.
+
+## Phase 2 summary
+
+**Built**
+
+- Prisma identity, token, workspace, membership, invitation and audit models, with the first migration.
+- All auth, profile, workspace, member and invitation endpoints from A1–A9, U1–U2, W1–W6 and M1–M8.
+- Argon2id passwords, JWT access tokens, rotating refresh-cookie families with reuse detection, verification/reset links, SMTP templates, exact Origin checks and Redis-backed limits.
+- Global authentication and workspace guards, shared role permissions, scoped lookups, audit writes and concurrent ownership-transfer protection.
+- Web registration/login, verification, password recovery/reset, profile and password settings, workspace switching/creation/rename/delete, members, invitations and ownership transfer.
+- Memory-only access tokens, coordinated silent refresh, request retry, session restoration and query-cache clearing between accounts.
+- Security documentation and an integration regression command wired into CI.
+
+**Verified locally**
+
+- Lint, formatting, all workspace typechecks and all app builds pass.
+
+- 66 unit/component tests and 15 endpoint integration tests pass (81 total). The standard test command skips the infrastructure-dependent suite; `pnpm test:integration` runs it separately.
+- Real MySQL/Redis regressions cover all cross-workspace routes, role permissions, email flows, token reuse and concurrent rotation, all-device logout, ownership-transfer races, and rate limits.
+- The migration deploys to the dedicated test database and local development database. SMTP is captured during integration tests.
+- Interactive browser/computer testing was excluded at the user's request; UI behavior was checked through component regression tests.
+- One existing worker test exceeded its timeout while multiple builds/test processes ran concurrently; the full suite passed when run one package at a time.
+
+**Limits and follow-up**
+
+- Changes remain on the existing feature branch for review. Hosted CI and PR merge have not been verified.
+- Already-issued access tokens expire after 15 minutes; refresh revocation is immediate, and workspace roles are rechecked per request.
+- Browser end-to-end coverage remains planned. The current regression suite uses Supertest and React Testing Library.
+- See [security/security.md](../security/security.md) for the auth design and later-phase security work.
 
 ## Open items
 

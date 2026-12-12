@@ -20,7 +20,8 @@
     "db:generate": "pnpm --filter @flowforge/database generate",
     "db:migrate": "pnpm --filter @flowforge/database migrate",
     "db:deploy": "pnpm --filter @flowforge/database deploy:migrations",
-    "db:studio": "pnpm --filter @flowforge/database studio"
+    "db:studio": "pnpm --filter @flowforge/database studio",
+    "test:integration": "node scripts/test-integration.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

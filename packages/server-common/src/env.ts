@@ -20,6 +20,9 @@ export const envSchema = z.object({
 
   SMTP_HOST: z.string().min(1).default('localhost'),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+  SMTP_SECURE: z.stringbool().default(false),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().min(3).default('FlowForge <no-reply@flowforge.local>'),
 
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
