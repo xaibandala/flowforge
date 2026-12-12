@@ -5,3 +5,4 @@ export * from './pagination.js';
 export * from './permissions.js';
 export * from './workspaces.js';
 export * from './graph.js';
+export * from './workflows.js';

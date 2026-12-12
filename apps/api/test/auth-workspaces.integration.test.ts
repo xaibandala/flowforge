@@ -585,4 +585,91 @@ describe.skipIf(!enabled)('authentication and workspaces with MySQL and Redis', 
     }
     expect(status).toBe(429);
   });
+
+  it('creates, filters, publishes and restores workflows with revision and role checks', async () => {
+    const base = v1 + '/workspaces/' + workspaceId;
+    const asOwner = () => ({ Authorization: 'Bearer ' + owner.token });
+    const tag = await request(server())
+      .post(base + '/tags')
+      .set(asOwner())
+      .send({ name: 'Finance', color: '#336699' })
+      .expect(201);
+    const created = await request(server())
+      .post(base + '/workflows')
+      .set(asOwner())
+      .send({ name: 'Invoices', tagIds: [tag.body.data.id] })
+      .expect(201);
+    const id = created.body.data.id as string;
+    expect(created.body.data.draftRevision).toBe(1);
+    expect(created.body.data.draftGraph.nodes[0].type).toBe('manualTrigger');
+
+    const listed = await request(server())
+      .get(base + '/workflows')
+      .query({ search: 'Invoice', tagId: tag.body.data.id })
+      .auth(viewer.token, { type: 'bearer' })
+      .expect(200);
+    expect(listed.body.meta.total).toBe(1);
+    expect(listed.body.data[0].id).toBe(id);
+    await request(server())
+      .post(base + '/workflows')
+      .auth(viewer.token, { type: 'bearer' })
+      .send({ name: 'Forbidden' })
+      .expect(403);
+    await request(server())
+      .get(base + '/workflows/' + id)
+      .auth(outsider.token, { type: 'bearer' })
+      .expect(404);
+
+    const edited = await request(server())
+      .patch(base + '/workflows/' + id)
+      .set(asOwner())
+      .send({ expectedRevision: 1, name: 'Invoices v2' })
+      .expect(200);
+    expect(edited.body.data.draftRevision).toBe(2);
+    const stale = await request(server())
+      .patch(base + '/workflows/' + id)
+      .set(asOwner())
+      .send({ expectedRevision: 1, name: 'Stale' })
+      .expect(409);
+    expect(stale.body.error.code).toBe('WORKFLOW_REVISION_CONFLICT');
+    expect(stale.body.error.details.currentRevision).toBe(2);
+
+    const published = await request(server())
+      .post(base + '/workflows/' + id + '/publish')
+      .set(asOwner())
+      .send({ expectedRevision: 2 })
+      .expect(201);
+    expect(published.body.data.version.versionNumber).toBe(1);
+    expect(published.body.data.workflow.status).toBe('INACTIVE');
+    const versions = await request(server())
+      .get(base + '/workflows/' + id + '/versions')
+      .set(asOwner())
+      .expect(200);
+    expect(versions.body.data[0].isCurrent).toBe(true);
+    const restored = await request(server())
+      .post(base + '/workflows/' + id + '/versions/' + versions.body.data[0].id + '/restore')
+      .set(asOwner())
+      .send({ expectedRevision: 2 })
+      .expect(200);
+    expect(restored.body.data.draftRevision).toBe(3);
+    expect(restored.body.data.hasUnpublishedChanges).toBe(true);
+
+    await request(server())
+      .post(base + '/workflows/' + id + '/archive')
+      .set(asOwner())
+      .expect(200);
+    const archivedList = await request(server())
+      .get(base + '/workflows')
+      .set(asOwner())
+      .expect(200);
+    expect(archivedList.body.meta.total).toBe(0);
+    await request(server())
+      .post(base + '/workflows/' + id + '/restore')
+      .set(asOwner())
+      .expect(200);
+    await request(server())
+      .delete(base + '/workflows/' + id)
+      .set(asOwner())
+      .expect(204);
+  });
 });

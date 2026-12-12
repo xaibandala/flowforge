@@ -24,7 +24,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, to: '/' },
-  { label: 'Workflows', icon: Workflow, phase: 3 },
+  { label: 'Workflows', icon: Workflow, to: '/workflows' },
   { label: 'Executions', icon: Activity, phase: 8 },
   { label: 'Credentials', icon: KeyRound, phase: 12 },
   { label: 'Settings', icon: Settings, to: '/settings' },
@@ -111,6 +111,9 @@ export function AppShell() {
           </Link>
           <Link to="/settings" className="min-h-12 content-center">
             Settings
+          </Link>
+          <Link to="/workflows" className="min-h-12 content-center">
+            Workflows
           </Link>
         </nav>
         <main id="main-content" className="flex-1 px-4 py-6 md:px-8 md:py-8">

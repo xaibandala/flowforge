@@ -4,6 +4,7 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
+import { WorkflowsModule } from './modules/workflows/workflows.module.js';
 import { JwtAuthGuard } from './common/auth/jwt-auth.guard.js';
 import { WorkspaceAccessGuard } from './common/workspaces/workspace-access.guard.js';
 import { UserThrottlerGuard } from './common/throttling/user-throttler.guard.js';
@@ -22,6 +23,7 @@ const VALID_REQUEST_ID = /^[\w-]{1,64}$/;
     InfrastructureModule,
     AuthModule,
     WorkspacesModule,
+    WorkflowsModule,
     ThrottlerModule.forRootAsync({
       imports: [AuthModule],
       inject: [RedisThrottlerStorage],

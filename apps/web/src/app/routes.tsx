@@ -32,6 +32,19 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <DashboardPage /> },
           {
+            path: 'workflows',
+            lazy: async () => ({
+              Component: (await import('@/features/workflows/workflows-page')).WorkflowsPage,
+            }),
+          },
+          {
+            path: 'workflows/:workflowId',
+            lazy: async () => ({
+              Component: (await import('@/features/workflows/workflow-detail-page'))
+                .WorkflowDetailPage,
+            }),
+          },
+          {
             path: 'settings',
             lazy: async () => ({
               Component: (await import('@/features/settings/settings-page')).SettingsPage,

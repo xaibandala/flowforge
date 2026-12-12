@@ -92,7 +92,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 
 ## Open items
 
-- Phase 3: graph v1 schema and workflow/version/tag Prisma models are drafted; migration `20261212025945_workflow_crud` applies locally. API routes and web workflow management remain.
+- Phase 3: graph v1 schema, workflow/version/tag migration, workflow and tag API routes, and initial web management screens are implemented. The API integration suite passes. Remaining: finish the web interactions (including tag editing and a create dialog), graph validation in Phase 5, and broader UI regression coverage.
 
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.
