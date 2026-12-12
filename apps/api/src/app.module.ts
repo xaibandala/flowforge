@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
+import { JwtAuthGuard } from './common/auth/jwt-auth.guard.js';
+import { WorkspaceAccessGuard } from './common/workspaces/workspace-access.guard.js';
+import { UserThrottlerGuard } from './common/throttling/user-throttler.guard.js';
+import { RedisThrottlerStorage } from './common/throttling/redis-throttler.storage.js';
 import { type Env, createLoggerOptions } from '@flowforge/server-common';
 import { LoggerModule } from 'nestjs-pino';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
@@ -13,6 +20,16 @@ const VALID_REQUEST_ID = /^[\w-]{1,64}$/;
 @Module({
   imports: [
     InfrastructureModule,
+    AuthModule,
+    WorkspacesModule,
+    ThrottlerModule.forRootAsync({
+      imports: [AuthModule],
+      inject: [RedisThrottlerStorage],
+      useFactory: (storage: RedisThrottlerStorage) => ({
+        storage,
+        throttlers: [{ name: 'default', ttl: 60_000, limit: 100 }],
+      }),
+    }),
     LoggerModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({
@@ -34,6 +51,11 @@ const VALID_REQUEST_ID = /^[\w-]{1,64}$/;
     }),
     HealthModule,
   ],
-  providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
+  providers: [
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: WorkspaceAccessGuard },
+    { provide: APP_GUARD, useClass: UserThrottlerGuard },
+  ],
 })
 export class AppModule {}

@@ -1,0 +1,32 @@
+import { existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+
+if (existsSync('.env')) process.loadEnvFile('.env');
+const databaseUrl = new URL(process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL);
+if (!process.env.TEST_DATABASE_URL) databaseUrl.pathname = '/flowforge_test';
+if (!databaseUrl.pathname.endsWith('_test'))
+  throw new Error('Integration tests require a database whose name ends in _test.');
+const env = {
+  ...process.env,
+  NODE_ENV: 'test',
+  LOG_LEVEL: 'fatal',
+  RUN_INTEGRATION: '1',
+  DATABASE_URL: databaseUrl.toString(),
+};
+const pnpmEntry = process.env.npm_execpath;
+if (!pnpmEntry) throw new Error('Run this script through pnpm test:integration.');
+for (const args of [
+  ['--filter', '@flowforge/database', 'deploy:migrations'],
+  [
+    '--filter',
+    '@flowforge/api',
+    'exec',
+    'vitest',
+    'run',
+    'test/auth-workspaces.integration.test.ts',
+  ],
+]) {
+  const result = spawnSync(process.execPath, [pnpmEntry, ...args], { stdio: 'inherit', env });
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}

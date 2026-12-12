@@ -2,7 +2,11 @@
 
 A visual workflow automation platform, in the spirit of n8n, Zapier and Make. Users build workflows by connecting nodes on a canvas. The backend validates, queues, runs and records them.
 
-> **Status: planning.** The specification is written and implementation has not started yet. This README describes the planned system and will be updated as each phase is built. See [development.md](development.md) for the full specification.
+> **Status: Phase 2 implemented locally.** Project setup, account authentication and workspace management are available. Workflow CRUD, the visual editor and execution features remain planned. See [progress](docs/development/progress.md) and [development.md](development.md).
+
+## Available now
+
+Register and verify an account, sign in, recover or change a password, edit your profile, switch workspaces, invite teammates and manage roles. Sessions use rotating refresh cookies, workspace access is checked on every request, and security actions are audited.
 
 ## What it will do
 
@@ -82,6 +86,7 @@ Requires Node.js 22, pnpm (via Corepack) and Docker Desktop.
 pnpm install
 cp .env.example .env
 docker compose up -d --wait
+pnpm db:deploy
 pnpm dev
 ```
 

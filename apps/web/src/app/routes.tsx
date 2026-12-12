@@ -1,15 +1,45 @@
 import type { RouteObject } from 'react-router';
 import { DashboardPage } from '@/features/dashboard/dashboard-page';
+import {
+  ForgotPasswordPage,
+  RequireAuth,
+  ResetPasswordPage,
+  SignInPage,
+  VerifyEmailPage,
+} from '@/features/auth/auth-pages';
+import { InvitationPage } from '@/features/workspaces/invitation-page';
+import { WorkspaceProvider } from '@/features/workspaces/workspace-provider';
 import { AppShell } from './app-shell';
 import { NotFoundPage, RouteError } from './route-error';
 
 export const routes: RouteObject[] = [
+  { path: '/login', element: <SignInPage /> },
+  { path: '/register', element: <SignInPage register /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
+  { path: '/verify-email', element: <VerifyEmailPage /> },
+  { path: '/invitations/:token', element: <InvitationPage /> },
   {
-    element: <AppShell />,
+    element: <RequireAuth />,
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <DashboardPage /> },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        element: (
+          <WorkspaceProvider>
+            <AppShell />
+          </WorkspaceProvider>
+        ),
+        children: [
+          { index: true, element: <DashboardPage /> },
+          {
+            path: 'settings',
+            lazy: async () => ({
+              Component: (await import('@/features/settings/settings-page')).SettingsPage,
+            }),
+          },
+        ],
+      },
     ],
   },
+  { path: '*', element: <NotFoundPage /> },
 ];
