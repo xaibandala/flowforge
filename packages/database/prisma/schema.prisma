@@ -30,6 +30,9 @@ model User {
   createdWorkspaces Workspace[]           @relation("WorkspaceCreatedBy")
   sentInvitations   WorkspaceInvitation[] @relation("InvitationInvitedBy")
   auditLogs         AuditLog[]
+  workflowsCreated  Workflow[]        @relation("WorkflowCreatedBy")
+  workflowsUpdated  Workflow[]        @relation("WorkflowUpdatedBy")
+  versionsPublished WorkflowVersion[] @relation("VersionPublishedBy")
 
   @@map("users")
 }
@@ -96,6 +99,8 @@ model Workspace {
   members     WorkspaceMember[]
   invitations WorkspaceInvitation[]
   auditLogs   AuditLog[]
+  workflows   Workflow[]
+  tags        Tag[]
 
   @@index([createdById])
   @@map("workspaces")
@@ -160,4 +165,82 @@ model AuditLog {
   @@index([actorUserId, createdAt])
   @@index([targetType, targetId])
   @@map("audit_logs")
+}
+
+enum WorkflowStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+model Workflow {
+  id                    String         @id @default(uuid(7)) @db.Char(36)
+  workspaceId           String         @map("workspace_id") @db.Char(36)
+  name                  String         @db.VarChar(150)
+  description           String?        @db.VarChar(1000)
+  status                WorkflowStatus @default(DRAFT)
+  draftGraph            Json           @map("draft_graph")
+  draftRevision         Int            @default(1) @map("draft_revision")
+  hasUnpublishedChanges Boolean        @default(true) @map("has_unpublished_changes")
+  publishedVersionId    String?        @unique @map("published_version_id") @db.Char(36)
+  createdById           String?        @map("created_by_id") @db.Char(36)
+  updatedById           String?        @map("updated_by_id") @db.Char(36)
+  createdAt             DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace        Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy        User?             @relation("WorkflowCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy        User?             @relation("WorkflowUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedVersion WorkflowVersion?  @relation("CurrentPublishedVersion", fields: [publishedVersionId], references: [id], onDelete: SetNull)
+  versions         WorkflowVersion[] @relation("WorkflowVersions")
+  tags             WorkflowTag[]
+
+  @@index([workspaceId, status, updatedAt])
+  @@index([workspaceId, name])
+  @@map("workflows")
+}
+
+model WorkflowVersion {
+  id                 String   @id @default(uuid(7)) @db.Char(36)
+  workflowId         String   @map("workflow_id") @db.Char(36)
+  versionNumber      Int      @map("version_number")
+  graph              Json
+  graphSchemaVersion Int      @map("graph_schema_version") @db.SmallInt
+  changeNote         String?  @map("change_note") @db.VarChar(500)
+  publishedById      String?  @map("published_by_id") @db.Char(36)
+  createdAt          DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  workflow    Workflow  @relation("WorkflowVersions", fields: [workflowId], references: [id], onDelete: Cascade)
+  currentFor  Workflow? @relation("CurrentPublishedVersion")
+  publishedBy User?     @relation("VersionPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@unique([workflowId, versionNumber])
+  @@map("workflow_versions")
+}
+
+model Tag {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  workspaceId String   @map("workspace_id") @db.Char(36)
+  name        String   @db.VarChar(50)
+  color       String   @db.Char(7)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workflows WorkflowTag[]
+
+  @@unique([workspaceId, name])
+  @@map("tags")
+}
+
+model WorkflowTag {
+  workflowId String @map("workflow_id") @db.Char(36)
+  tagId      String @map("tag_id") @db.Char(36)
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  tag      Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([workflowId, tagId])
+  @@index([tagId])
+  @@map("workflow_tags")
 }

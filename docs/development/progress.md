@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phase 2 implemented and regression-tested locally (2026-12-12), on `phase-2/auth-workspaces`. Next: Phase 3 (Workflow CRUD).**
+**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is in progress on `phase-3/workflow-crud`.**
 
 ## Planning (STEPS 1–9)
 
@@ -16,7 +16,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | ----------------------------------- | ----------- |
 | 1 Project setup and architecture    | Done        |
 | 2 Authentication and workspaces     | Done        |
-| 3 Workflow CRUD                     | Not started |
+| 3 Workflow CRUD                     | In progress |
 | 4 Visual workflow builder           | Not started |
 | 5 Workflow validation               | Not started |
 | 6 Execution engine                  | Not started |
@@ -91,6 +91,8 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 - See [security/security.md](../security/security.md) for the auth design and later-phase security work.
 
 ## Open items
+
+- Phase 3: graph v1 schema and workflow/version/tag Prisma models are drafted; migration `20261212025945_workflow_crud` applies locally. API routes and web workflow management remain.
 
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.
