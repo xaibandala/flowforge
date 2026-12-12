@@ -2,6 +2,7 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { PrismaClient, type User as UserRecord } from '@flowforge/database';
 import {
   type AuthResponse,
+  DEV_ADMIN_EMAIL,
   ErrorCode,
   type LoginRequest,
   type MeResponse,
@@ -10,6 +11,8 @@ import {
   type User,
 } from '@flowforge/shared-types';
 import { AppException } from '../../common/errors/app-exception.js';
+import { type Env } from '@flowforge/server-common';
+import { ENV } from '../../infrastructure/infrastructure.module.js';
 import { isUniqueViolation } from '../../common/errors/prisma-errors.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import { RateLimiter } from '../../common/throttling/rate-limiter.js';
@@ -32,6 +35,10 @@ export interface SessionResult {
 
 const HOUR_MS = 60 * 60 * 1000;
 
+export function resolveLoginEmail(email: string, environment: Env['NODE_ENV']): string {
+  return email === 'admin' && environment === 'development' ? DEV_ADMIN_EMAIL : email;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -43,6 +50,7 @@ export class AuthService {
     @Inject(MailService) private readonly mail: MailService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(RateLimiter) private readonly rateLimiter: RateLimiter,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   /** A1: creates the account and a personal workspace, then sends the verification email. */
@@ -83,7 +91,8 @@ export class AuthService {
 
   /** A2 */
   async login(input: LoginRequest, context: RequestContext): Promise<SessionResult> {
-    const user = await this.prisma.user.findUnique({ where: { email: input.email } });
+    const email = resolveLoginEmail(input.email, this.env.NODE_ENV);
+    const user = await this.prisma.user.findUnique({ where: { email } });
     const valid = user
       ? await this.passwords.verify(user.passwordHash, input.password)
       : await this.passwords.verifyDummy(input.password);

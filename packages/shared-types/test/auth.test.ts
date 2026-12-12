@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { changePasswordRequestSchema, emailSchema, registerRequestSchema } from '../src/index.js';
+import {
+  changePasswordRequestSchema,
+  emailSchema,
+  loginRequestSchema,
+  registerRequestSchema,
+} from '../src/index.js';
 
 describe('emailSchema', () => {
   it('trims and lower-cases', () => {
@@ -26,6 +31,15 @@ describe('registerRequestSchema', () => {
   it('rejects a password equal to the email', () => {
     const result = registerRequestSchema.safeParse({ ...valid, password: 'Ada@Example.com' });
     expect(result.error?.issues[0]?.path).toEqual(['password']);
+  });
+});
+
+describe('loginRequestSchema', () => {
+  it('accepts the local admin alias without relaxing registration emails', () => {
+    expect(loginRequestSchema.parse({ email: 'admin', password: 'admin' }).email).toBe('admin');
+    expect(
+      registerRequestSchema.safeParse({ email: 'admin', password: 'admin', name: 'Admin' }).success,
+    ).toBe(false);
   });
 });
 

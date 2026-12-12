@@ -94,9 +94,9 @@ export function SignInPage({ register = false }: { register?: boolean }) {
           <Field label="Name" name="name" autoComplete="name" maxLength={100} required />
         )}
         <Field
-          label="Email"
+          label={register ? 'Email' : 'Email or local username'}
           name="email"
-          type="email"
+          type={register ? 'email' : 'text'}
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}

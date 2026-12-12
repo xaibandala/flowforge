@@ -71,7 +71,10 @@ describe('routes', () => {
     mockApi(false);
     renderAt('/');
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Email *')).toHaveAttribute('autocomplete', 'username');
+    expect(screen.getByLabelText('Email or local username *')).toHaveAttribute(
+      'autocomplete',
+      'username',
+    );
     expect(screen.getByLabelText('Password *')).toHaveAttribute('autocomplete', 'current-password');
   });
 
@@ -115,13 +118,13 @@ describe('routes', () => {
     );
     renderAt('/login');
     await screen.findByRole('heading', { name: 'Welcome back' });
-    await events.type(screen.getByLabelText('Email *'), 'ada@example.test');
+    await events.type(screen.getByLabelText('Email or local username *'), 'ada@example.test');
     await events.type(screen.getByLabelText('Password *'), 'wrong password');
     await events.click(screen.getByRole('button', { name: 'Show password' }));
     expect(screen.getByLabelText('Password *')).toHaveAttribute('type', 'text');
     await events.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Email or password is incorrect.');
-    expect(screen.getByLabelText('Email *')).toHaveValue('ada@example.test');
+    expect(screen.getByLabelText('Email or local username *')).toHaveValue('ada@example.test');
   });
 
   it('shows a not-found page for unknown URLs', async () => {

@@ -5,6 +5,7 @@ import { AccessTokenExpiredError, AccessTokenService } from './access-token.serv
 import { createOpaqueToken, hashOpaqueToken } from './opaque-token.js';
 import { PasswordService } from './password.service.js';
 import { assertTrustedOrigin, readRefreshCookie } from './auth-cookie.js';
+import { resolveLoginEmail } from './auth.service.js';
 import type { Request } from 'express';
 
 const env = parseEnv({
@@ -86,5 +87,13 @@ describe('refresh-cookie boundary', () => {
     expect(
       readRefreshCookie({ cookies: { ff_refresh: 'x'.repeat(129) } } as unknown as Request),
     ).toBeUndefined();
+  });
+});
+
+describe('local admin sign-in', () => {
+  it('maps the seeded alias only in development', () => {
+    expect(resolveLoginEmail('admin', 'development')).toBe('admin@flowforge.local');
+    expect(resolveLoginEmail('admin', 'production')).toBe('admin');
+    expect(resolveLoginEmail('ada@example.com', 'development')).toBe('ada@example.com');
   });
 });

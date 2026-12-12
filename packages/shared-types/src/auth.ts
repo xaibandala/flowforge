@@ -14,6 +14,7 @@ export const personNameSchema = z.string().trim().min(1, 'Name is required').max
 
 /** Opaque single-use tokens from emails (verification, reset, invitation). */
 export const opaqueTokenSchema = z.string().min(16).max(128);
+export const DEV_ADMIN_EMAIL = 'admin@flowforge.local';
 
 // ---------------------------------------------------------------- Requests
 
@@ -26,7 +27,8 @@ export const registerRequestSchema = z
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 
 export const loginRequestSchema = z.object({
-  email: emailSchema,
+  // The local development seeder also accepts the short sign-in name `admin`.
+  email: z.union([emailSchema, z.literal('admin')]),
   password: z.string().min(1, 'Password is required').max(PASSWORD_MAX_LENGTH),
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;

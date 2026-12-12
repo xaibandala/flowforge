@@ -34,6 +34,8 @@ pnpm dev                      # builds shared packages, then runs web, api and w
 
 Then open http://localhost:5173 and create an account. Open Mailpit to follow the verification link. After sign-in, the dashboard's **System status** card shows API, MySQL and Redis as Operational.
 
+For a local demo account, run `corepack pnpm --filter @flowforge/api seed:dev` after migrations. Sign in with `admin` / `admin`. The command is repeatable and runs only in development against a local database; it resets that demo account's password each time.
+
 The Phase 2 migration creates the identity, workspace and audit tables. Seed data is planned for Phase 3.
 
 ---
