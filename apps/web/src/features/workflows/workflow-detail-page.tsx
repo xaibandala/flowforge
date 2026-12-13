@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { hasPermission, type OffsetPage } from '@flowforge/shared-types';
+import { hasPermission } from '@flowforge/shared-types';
 import { ActionForm, Field, actionClass } from '@/components/common/forms';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { api } from '@/lib/api';
-import type { Tag, Version, Workflow } from './types';
+import type { Tag, Workflow } from './types';
+import { VersionHistoryDrawer } from './version-history-drawer';
 
 export function WorkflowDetailPage() {
   const { workflowId } = useParams();
@@ -25,11 +26,6 @@ export function WorkflowDetailPage() {
   const workflow = useQuery({
     queryKey: ['workflow', workspace?.id, workflowId],
     queryFn: () => api<{ data: Workflow }>(base),
-    enabled: !!workspace && !!workflowId,
-  });
-  const versions = useQuery({
-    queryKey: ['workflow-versions', workspace?.id, workflowId],
-    queryFn: () => api<OffsetPage<Version>>(base + '/versions'),
     enabled: !!workspace && !!workflowId,
   });
   async function refresh() {
@@ -142,6 +138,18 @@ export function WorkflowDetailPage() {
               <h2 id="actions-heading" className="text-lg font-semibold">
                 Actions
               </h2>
+              <VersionHistoryDrawer
+                base={base}
+                workspaceId={workspace!.id}
+                workflowId={workflowId!}
+                canWrite={canWrite}
+                archived={item.status === 'ARCHIVED'}
+                expectedRevision={item.draftRevision}
+                onRestored={async () => {
+                  await refresh();
+                  setNotice('A published version was copied to the draft.');
+                }}
+              />
               {canPublish && item.status !== 'ARCHIVED' && (
                 <button
                   type="button"
@@ -198,52 +206,6 @@ export function WorkflowDetailPage() {
               )}
             </section>
           </div>
-          <section aria-labelledby="versions-heading" className="space-y-3">
-            <h2 id="versions-heading" className="text-lg font-semibold">
-              Version history
-            </h2>
-            {versions.isPending && <p role="status">Loading versions...</p>}
-            {versions.error && (
-              <p role="alert" className="text-destructive">
-                {versions.error.message}
-              </p>
-            )}
-            {versions.data?.data.length === 0 && <p>No published versions yet.</p>}
-            <ol className="space-y-2">
-              {versions.data?.data.map((version) => (
-                <li
-                  key={version.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded border bg-card p-3"
-                >
-                  <span>
-                    Version {version.versionNumber}
-                    {version.isCurrent ? ' · Current' : ''} ·{' '}
-                    {new Date(version.createdAt).toLocaleString()}
-                    {version.changeNote ? ` · ${version.changeNote}` : ''}
-                  </span>
-                  {canWrite && item.status !== 'ARCHIVED' && (
-                    <button
-                      type="button"
-                      className="min-h-12 underline disabled:opacity-50"
-                      disabled={busy}
-                      onClick={() =>
-                        void act(
-                          () =>
-                            api(base + '/versions/' + version.id + '/restore', {
-                              method: 'POST',
-                              body: { expectedRevision: item.draftRevision },
-                            }),
-                          `Version ${version.versionNumber} copied to draft.`,
-                        )
-                      }
-                    >
-                      Copy to draft
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </section>
         </>
       )}
     </div>

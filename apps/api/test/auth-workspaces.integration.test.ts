@@ -745,4 +745,91 @@ describe.skipIf(!enabled)('authentication and workspaces with MySQL and Redis', 
       .expect(200);
     expect(afterDelete.body.data.tags).toEqual([]);
   });
+
+  it('paginates workflows and keeps published graphs immutable across later drafts', async () => {
+    const base = v1 + '/workspaces/' + workspaceId + '/workflows';
+    const auth = { Authorization: 'Bearer ' + owner.token };
+    const first = await request(server()).post(base).set(auth).send({ name: 'Alpha' }).expect(201);
+    await request(server()).post(base).set(auth).send({ name: 'Beta' }).expect(201);
+    const id = first.body.data.id as string;
+    const page = await request(server())
+      .get(base)
+      .set(auth)
+      .query({ status: 'DRAFT', pageSize: 1, page: 2, sort: 'name' })
+      .expect(200);
+    expect(page.body.meta).toMatchObject({ page: 2, pageSize: 1, total: 2 });
+    expect(page.body.data[0].name).toBe('Beta');
+
+    const firstPublish = await request(server())
+      .post(base + '/' + id + '/publish')
+      .set(auth)
+      .send({ expectedRevision: 1 })
+      .expect(201);
+    const v1Id = firstPublish.body.data.version.id as string;
+    const graph = first.body.data.draftGraph;
+    const editedGraph = {
+      ...graph,
+      nodes: [
+        ...graph.nodes,
+        {
+          id: 'task-1',
+          type: 'noOp',
+          typeVersion: 1,
+          name: 'Task',
+          position: { x: 200, y: 0 },
+          config: {},
+          credentials: {},
+          settings: {},
+        },
+      ],
+    };
+    const changed = await request(server())
+      .patch(base + '/' + id)
+      .set(auth)
+      .send({ expectedRevision: 1, graph: editedGraph })
+      .expect(200);
+    expect(changed.body.data.hasUnpublishedChanges).toBe(true);
+    const secondPublish = await request(server())
+      .post(base + '/' + id + '/publish')
+      .set(auth)
+      .send({ expectedRevision: 2 })
+      .expect(201);
+    expect(secondPublish.body.data.version.versionNumber).toBe(2);
+    const oldVersion = await request(server())
+      .get(base + '/' + id + '/versions/' + v1Id)
+      .auth(viewer.token, { type: 'bearer' })
+      .expect(200);
+    expect(oldVersion.body.data.graph.nodes).toHaveLength(1);
+    const versionsPage = await request(server())
+      .get(base + '/' + id + '/versions')
+      .set(auth)
+      .query({ page: 2, pageSize: 1 })
+      .expect(200);
+    expect(versionsPage.body.data[0].id).toBe(v1Id);
+    const duplicated = await request(server())
+      .post(base + '/' + id + '/duplicate')
+      .set(auth)
+      .send({})
+      .expect(201);
+    expect(duplicated.body.data).toMatchObject({ name: 'Alpha (copy)', status: 'DRAFT' });
+    expect(duplicated.body.data.draftGraph.nodes).toHaveLength(2);
+    await request(server())
+      .post(base + '/' + id + '/publish')
+      .auth(viewer.token, { type: 'bearer' })
+      .send({ expectedRevision: 2 })
+      .expect(403);
+
+    const restored = await request(server())
+      .post(base + '/' + id + '/versions/' + v1Id + '/restore')
+      .set(auth)
+      .send({ expectedRevision: 2 })
+      .expect(200);
+    expect(restored.body.data).toMatchObject({ draftRevision: 3, hasUnpublishedChanges: true });
+    const stale = await request(server())
+      .post(base + '/' + id + '/versions/' + v1Id + '/restore')
+      .set(auth)
+      .send({ expectedRevision: 2 })
+      .expect(409);
+    expect(stale.body.error.code).toBe('WORKFLOW_REVISION_CONFLICT');
+  });
 });

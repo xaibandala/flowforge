@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is in progress on `phase-3/workflow-crud`.**
+**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge.**
 
 ## Planning (STEPS 1–9)
 
@@ -16,7 +16,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | ----------------------------------- | ----------- |
 | 1 Project setup and architecture    | Done        |
 | 2 Authentication and workspaces     | Done        |
-| 3 Workflow CRUD                     | In progress |
+| 3 Workflow CRUD                     | Done        |
 | 4 Visual workflow builder           | Not started |
 | 5 Workflow validation               | Not started |
 | 6 Execution engine                  | Not started |
@@ -90,9 +90,23 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 - Browser end-to-end coverage remains planned. The current regression suite uses Supertest and React Testing Library.
 - See [security/security.md](../security/security.md) for the auth design and later-phase security work.
 
+## Phase 3 summary
+
+**Built**
+
+- Graph v1 schema, workflow/version/tag Prisma models and migration, workflow and tag API routes with workspace permissions and revision checks.
+- Immutable numbered published versions, draft restore, archive/restore, duplicate, search, filters and pagination.
+- Web workflow list and detail page, create dialog, tag management, and paginated version history drawer with version details and copy-to-draft.
+
+**Verified locally**
+
+- Graph schema unit tests, 18 MySQL/Redis API integration tests, and 17 web component tests pass.
+- API and web typechecks, lint, and the web production build pass. Browser computer testing was excluded at the user's request.
+
 ## Open items
 
-- Phase 3: graph v1 schema, workflow/version/tag migration, workflow and tag API routes, and initial web management screens are implemented. The API integration suite passes. A review added duplicate tag validation, exact graph change checks, tag assignment and editing, and the create dialog. Remaining: a version history drawer, broader UI regression coverage, and full graph validation in Phase 5.
+- Phase 4: visual workflow builder is next. Full graph validation remains planned for Phase 5.
+- Phase 3 browser end-to-end tests remain a follow-up; the user requested regression tests without computer use. Phase 3 was verified with graph unit tests, API integration tests, web component tests, typechecks, lint, and a production web build.
 
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.

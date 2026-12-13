@@ -6,6 +6,6 @@ Publishing copies the draft graph into an immutable numbered version. A new work
 
 Workspace roles are enforced by the global access guard. Viewers can list and read workflows, while write and publish routes require their respective permissions. Tags are workspace scoped and deleting one removes its workflow associations.
 
-The web app provides a filtered, paginated workflow list, a create dialog with tag selection, duplicate, draft metadata and tag editing, publish, archive and restore, delete, tag creation and editing, and version history with copy-to-draft. The visual graph editor and full publish-time validation arrive in later phases.
+The web app provides a filtered, paginated workflow list, a create dialog with tag selection, duplicate, draft metadata and tag editing, publish, archive and restore, delete, tag creation and editing, and a paginated version history drawer with graph details and copy-to-draft. The visual graph editor and full publish-time validation arrive in later phases.
 
 Run the MySQL and Redis endpoint regression with `corepack pnpm test:integration`. It covers creation, filtering, permissions, stale revisions, publishing, version restore, archive, and delete.

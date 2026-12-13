@@ -96,3 +96,23 @@
   overflow: hidden;
   overscroll-behavior: contain;
 }
+
+.version-history-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: auto;
+  width: min(32rem, 100vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-inline-start: 1px solid var(--border);
+}
+
+.version-history-drawer::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
