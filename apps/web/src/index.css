@@ -87,3 +87,12 @@
     @apply bg-background text-foreground antialiased;
   }
 }
+
+.workflow-dialog:modal {
+  overscroll-behavior: contain;
+}
+.workflow-dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

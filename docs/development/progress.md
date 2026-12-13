@@ -92,7 +92,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 
 ## Open items
 
-- Phase 3: graph v1 schema, workflow/version/tag migration, workflow and tag API routes, and initial web management screens are implemented. The API integration suite passes. Remaining: finish the web interactions (including tag editing and a create dialog), graph validation in Phase 5, and broader UI regression coverage.
+- Phase 3: graph v1 schema, workflow/version/tag migration, workflow and tag API routes, and initial web management screens are implemented. The API integration suite passes. A review added duplicate tag validation, exact graph change checks, tag assignment and editing, and the create dialog. Remaining: a version history drawer, broader UI regression coverage, and full graph validation in Phase 5.
 
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.

@@ -3,7 +3,12 @@ import { workflowGraphSchema } from './graph.js';
 import { offsetPaginationQuerySchema } from './pagination.js';
 
 export const workflowStatusSchema = z.enum(['DRAFT', 'ACTIVE', 'INACTIVE', 'ARCHIVED']);
-const tagIdsSchema = z.array(z.uuid()).max(20);
+const tagIdsSchema = z
+  .array(z.uuid())
+  .max(20)
+  .refine((ids) => new Set(ids).size === ids.length, {
+    message: 'Tag IDs must be unique',
+  });
 const nameSchema = z.string().trim().min(1).max(150);
 const descriptionSchema = z.string().max(1000).nullable();
 const revisionSchema = z.number().int().positive();

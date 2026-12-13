@@ -34,9 +34,18 @@ export class TagsService {
         'A tag with this name already exists.',
         HttpStatus.CONFLICT,
       );
-    const tag = await this.prisma.tag.create({
-      data: { workspaceId: member.workspaceId, ...body },
-    });
+    let tag;
+    try {
+      tag = await this.prisma.tag.create({ data: { workspaceId: member.workspaceId, ...body } });
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002')
+        throw new AppException(
+          ErrorCode.TAG_EXISTS,
+          'A tag with this name already exists.',
+          HttpStatus.CONFLICT,
+        );
+      throw error;
+    }
     await this.audit.record({
       action: 'tag.created',
       actorUserId: member.userId,
@@ -70,7 +79,18 @@ export class TagsService {
           HttpStatus.CONFLICT,
         );
     }
-    const tag = await this.prisma.tag.update({ where: { id }, data: body });
+    let tag;
+    try {
+      tag = await this.prisma.tag.update({ where: { id }, data: body });
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002')
+        throw new AppException(
+          ErrorCode.TAG_EXISTS,
+          'A tag with this name already exists.',
+          HttpStatus.CONFLICT,
+        );
+      throw error;
+    }
     await this.audit.record({
       action: 'tag.updated',
       actorUserId: member.userId,

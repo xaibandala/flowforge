@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { isDeepStrictEqual } from 'node:util';
 import { PrismaClient, type Prisma } from '@flowforge/database';
 import {
   emptyWorkflowGraph,
@@ -148,6 +149,15 @@ export class WorkflowsService {
       throw new AppException(ErrorCode.NOT_FOUND, 'Tag not found.', HttpStatus.NOT_FOUND);
   }
 
+  private async graphHasChanges(versionId: string | null, graph: WorkflowGraph): Promise<boolean> {
+    if (!versionId) return true;
+    const version = await this.prisma.workflowVersion.findUniqueOrThrow({
+      where: { id: versionId },
+      select: { graph: true },
+    });
+    return !isDeepStrictEqual(version.graph, graph);
+  }
+
   async create(member: WorkspaceMembership, body: CreateWorkflowRequest, context: RequestContext) {
     const graph = body.graph ?? emptyWorkflowGraph;
     validateGraph(graph);
@@ -196,6 +206,10 @@ export class WorkflowsService {
       );
     if (body.graph) validateGraph(body.graph);
     if (body.tagIds) await this.verifyTags(member.workspaceId, body.tagIds);
+    const graphChanged =
+      body.graph === undefined
+        ? undefined
+        : await this.graphHasChanges(before.publishedVersionId, body.graph);
     const updated = await this.prisma.$transaction(async (tx) => {
       const result = await tx.workflow.updateMany({
         where: {
@@ -209,7 +223,10 @@ export class WorkflowsService {
           ...(body.description === undefined ? {} : { description: body.description }),
           ...(body.graph === undefined
             ? {}
-            : { draftGraph: body.graph as Prisma.InputJsonValue, hasUnpublishedChanges: true }),
+            : {
+                draftGraph: body.graph as Prisma.InputJsonValue,
+                hasUnpublishedChanges: graphChanged,
+              }),
           draftRevision: { increment: 1 },
           updatedById: member.userId,
         },
@@ -302,6 +319,14 @@ export class WorkflowsService {
         'There are no unpublished changes.',
         HttpStatus.CONFLICT,
       );
+    if (
+      !(await this.graphHasChanges(before.publishedVersionId, before.draftGraph as WorkflowGraph))
+    )
+      throw new AppException(
+        ErrorCode.NO_CHANGES,
+        'The draft matches the published version.',
+        HttpStatus.CONFLICT,
+      );
     validateGraph(before.draftGraph as WorkflowGraph, true);
     const result = await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.workflow.updateMany({
@@ -385,6 +410,12 @@ export class WorkflowsService {
 
   async unarchive(member: WorkspaceMembership, id: string, context: RequestContext) {
     const before = await this.find(member.workspaceId, id);
+    if (before.status !== 'ARCHIVED')
+      throw new AppException(
+        ErrorCode.CONFLICT,
+        'Only archived workflows can be restored.',
+        HttpStatus.CONFLICT,
+      );
     const workflow = await this.prisma.workflow.update({
       where: { id },
       data: { status: before.publishedVersionId ? 'INACTIVE' : 'DRAFT' },
@@ -455,13 +486,17 @@ export class WorkflowsService {
     });
     if (!version)
       throw new AppException(ErrorCode.NOT_FOUND, 'Version not found.', HttpStatus.NOT_FOUND);
+    const graphChanged = await this.graphHasChanges(
+      before.publishedVersionId,
+      version.graph as WorkflowGraph,
+    );
     const workflow = await this.prisma.$transaction(async (tx) => {
       const result = await tx.workflow.updateMany({
         where: { id, workspaceId: member.workspaceId, draftRevision: expectedRevision },
         data: {
           draftGraph: version.graph as Prisma.InputJsonValue,
           draftRevision: { increment: 1 },
-          hasUnpublishedChanges: true,
+          hasUnpublishedChanges: graphChanged,
           updatedById: member.userId,
         },
       });

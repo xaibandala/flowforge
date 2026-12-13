@@ -5,7 +5,7 @@ import { hasPermission, type OffsetPage } from '@flowforge/shared-types';
 import { ActionForm, Field, actionClass } from '@/components/common/forms';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { api } from '@/lib/api';
-import type { Version, Workflow } from './types';
+import type { Tag, Version, Workflow } from './types';
 
 export function WorkflowDetailPage() {
   const { workflowId } = useParams();
@@ -17,6 +17,11 @@ export function WorkflowDetailPage() {
   const base = '/workspaces/' + workspace?.id + '/workflows/' + workflowId;
   const canWrite = !!workspace && hasPermission(workspace.role, 'workflows.write');
   const canPublish = !!workspace && hasPermission(workspace.role, 'workflows.publish');
+  const tags = useQuery({
+    queryKey: ['tags', workspace?.id],
+    queryFn: () => api<{ data: Tag[] }>('/workspaces/' + workspace?.id + '/tags'),
+    enabled: !!workspace,
+  });
   const workflow = useQuery({
     queryKey: ['workflow', workspace?.id, workflowId],
     queryFn: () => api<{ data: Workflow }>(base),
@@ -71,7 +76,13 @@ export function WorkflowDetailPage() {
             {notice}
           </p>
           <div className="grid gap-6 xl:grid-cols-2">
-            {canWrite && item.status !== 'ARCHIVED' && (
+            {canWrite && tags.isPending && <p role="status">Loading tags...</p>}
+            {canWrite && tags.error && (
+              <p role="alert" className="text-destructive">
+                {tags.error.message}
+              </p>
+            )}
+            {canWrite && item.status !== 'ARCHIVED' && tags.isSuccess && (
               <ActionForm
                 key={item.draftRevision}
                 title="Workflow details"
@@ -84,6 +95,7 @@ export function WorkflowDetailPage() {
                       expectedRevision: item.draftRevision,
                       name: data.get('name'),
                       description: data.get('description') || null,
+                      tagIds: data.getAll('tagIds'),
                     },
                   });
                   await refresh();
@@ -102,6 +114,25 @@ export function WorkflowDetailPage() {
                   defaultValue={item.description ?? ''}
                   maxLength={1000}
                 />
+                {!!tags.data?.data.length && (
+                  <fieldset className="space-y-2">
+                    <legend className="font-medium">Tags</legend>
+                    <div className="flex flex-wrap gap-3">
+                      {tags.data.data.map((tag) => (
+                        <label key={tag.id} className="inline-flex min-h-12 items-center gap-2">
+                          <input
+                            type="checkbox"
+                            name="tagIds"
+                            value={tag.id}
+                            defaultChecked={item.tags.some((assigned) => assigned.id === tag.id)}
+                            className="size-5 accent-primary"
+                          />
+                          {tag.name}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
               </ActionForm>
             )}
             <section

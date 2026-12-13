@@ -594,6 +594,12 @@ describe.skipIf(!enabled)('authentication and workspaces with MySQL and Redis', 
       .set(asOwner())
       .send({ name: 'Finance', color: '#336699' })
       .expect(201);
+    const duplicateTags = await request(server())
+      .post(base + '/workflows')
+      .set(asOwner())
+      .send({ name: 'Invalid', tagIds: [tag.body.data.id, tag.body.data.id] })
+      .expect(400);
+    expect(duplicateTags.body.error.code).toBe('VALIDATION_ERROR');
     const created = await request(server())
       .post(base + '/workflows')
       .set(asOwner())
@@ -652,7 +658,19 @@ describe.skipIf(!enabled)('authentication and workspaces with MySQL and Redis', 
       .send({ expectedRevision: 2 })
       .expect(200);
     expect(restored.body.data.draftRevision).toBe(3);
-    expect(restored.body.data.hasUnpublishedChanges).toBe(true);
+    expect(restored.body.data.hasUnpublishedChanges).toBe(false);
+    const noChanges = await request(server())
+      .post(base + '/workflows/' + id + '/publish')
+      .set(asOwner())
+      .send({ expectedRevision: 3 })
+      .expect(409);
+    expect(noChanges.body.error.code).toBe('NO_CHANGES');
+
+    const invalidRestore = await request(server())
+      .post(base + '/workflows/' + id + '/restore')
+      .set(asOwner())
+      .expect(409);
+    expect(invalidRestore.body.error.code).toBe('CONFLICT');
 
     await request(server())
       .post(base + '/workflows/' + id + '/archive')
@@ -671,5 +689,60 @@ describe.skipIf(!enabled)('authentication and workspaces with MySQL and Redis', 
       .delete(base + '/workflows/' + id)
       .set(asOwner())
       .expect(204);
+  });
+
+  it('renames tags and updates workflow tag assignments within a workspace', async () => {
+    const base = v1 + '/workspaces/' + workspaceId;
+    const auth = { Authorization: 'Bearer ' + owner.token };
+    const tag = await request(server())
+      .post(base + '/tags')
+      .set(auth)
+      .send({ name: 'Old', color: '#336699' })
+      .expect(201);
+    const tagId = tag.body.data.id as string;
+    const duplicate = await request(server())
+      .post(base + '/tags')
+      .set(auth)
+      .send({ name: 'Old', color: '#336699' })
+      .expect(409);
+    expect(duplicate.body.error.code).toBe('TAG_EXISTS');
+    const updatedTag = await request(server())
+      .patch(base + '/tags/' + tagId)
+      .set(auth)
+      .send({ name: 'Finance', color: '#112233' })
+      .expect(200);
+    expect(updatedTag.body.data.name).toBe('Finance');
+    await request(server())
+      .patch(base + '/tags/' + tagId)
+      .auth(viewer.token, { type: 'bearer' })
+      .send({ name: 'Forbidden' })
+      .expect(403);
+    const workflow = await request(server())
+      .post(base + '/workflows')
+      .set(auth)
+      .send({ name: 'Budget' })
+      .expect(201);
+    const id = workflow.body.data.id as string;
+    const assigned = await request(server())
+      .patch(base + '/workflows/' + id)
+      .set(auth)
+      .send({ expectedRevision: 1, tagIds: [tagId] })
+      .expect(200);
+    expect(assigned.body.data.tags.map((item: { id: string }) => item.id)).toEqual([tagId]);
+    const filtered = await request(server())
+      .get(base + '/workflows')
+      .set(auth)
+      .query({ tagId })
+      .expect(200);
+    expect(filtered.body.meta.total).toBe(1);
+    await request(server())
+      .delete(base + '/tags/' + tagId)
+      .set(auth)
+      .expect(204);
+    const afterDelete = await request(server())
+      .get(base + '/workflows/' + id)
+      .set(auth)
+      .expect(200);
+    expect(afterDelete.body.data.tags).toEqual([]);
   });
 });

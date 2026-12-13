@@ -5,7 +5,8 @@ import { hasPermission, type OffsetPage } from '@flowforge/shared-types';
 import { ActionForm, Field, actionClass, controlClass } from '@/components/common/forms';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { api } from '@/lib/api';
-import type { Tag, Workflow, WorkflowSummary } from './types';
+import type { Tag, WorkflowSummary } from './types';
+import { CreateWorkflowDialog } from './create-workflow-dialog';
 
 export function WorkflowsPage() {
   const { workspace } = useWorkspace();
@@ -17,6 +18,7 @@ export function WorkflowsPage() {
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editingTagId, setEditingTagId] = useState<string | null>(null);
   const base = '/workspaces/' + workspace?.id;
   const canWrite = !!workspace && hasPermission(workspace.role, 'workflows.write');
   const tags = useQuery({
@@ -24,6 +26,7 @@ export function WorkflowsPage() {
     queryFn: () => api<{ data: Tag[] }>(base + '/tags'),
     enabled: !!workspace,
   });
+  const editingTag = tags.data?.data.find((tag) => tag.id === editingTagId);
   const workflows = useQuery({
     queryKey: ['workflows', workspace?.id, page, search, status, tagId],
     queryFn: () => {
@@ -63,25 +66,19 @@ export function WorkflowsPage() {
             Manage drafts and published versions in {workspace?.name}.
           </p>
         </div>
+        {canWrite && (
+          <CreateWorkflowDialog
+            base={base}
+            tags={tags.data?.data ?? []}
+            onCreated={async (id) => {
+              await refresh();
+              void navigate('/workflows/' + id);
+            }}
+          />
+        )}
       </div>
       {canWrite && (
-        <div className="grid gap-4 xl:grid-cols-2">
-          <ActionForm
-            title="Create workflow"
-            action={'/api/v1' + base + '/workflows'}
-            submitLabel="Create workflow"
-            onSubmit={async (data) => {
-              const result = await api<{ data: Workflow }>(base + '/workflows', {
-                method: 'POST',
-                body: { name: data.get('name'), description: data.get('description') || null },
-              });
-              await refresh();
-              void navigate('/workflows/' + result.data.id);
-            }}
-          >
-            <Field label="Workflow name" name="name" required maxLength={150} />
-            <Field label="Description" name="description" maxLength={1000} />
-          </ActionForm>
+        <div className="max-w-xl">
           <ActionForm
             title="Create tag"
             action={'/api/v1' + base + '/tags'}
@@ -266,6 +263,13 @@ export function WorkflowsPage() {
                 <button
                   type="button"
                   className="min-h-10 underline"
+                  onClick={() => setEditingTagId(tag.id)}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="min-h-10 underline"
                   disabled={busy}
                   onClick={() =>
                     void act(
@@ -279,6 +283,46 @@ export function WorkflowsPage() {
               </li>
             ))}
           </ul>
+          {editingTag && (
+            <div className="max-w-xl">
+              <ActionForm
+                key={editingTag.id}
+                title={'Edit tag ' + editingTag.name}
+                action={'/api/v1' + base + '/tags/' + editingTag.id}
+                submitLabel="Save tag"
+                onSubmit={async (data) => {
+                  await api(base + '/tags/' + editingTag.id, {
+                    method: 'PATCH',
+                    body: { name: data.get('name'), color: data.get('color') },
+                  });
+                  await refresh();
+                  setEditingTagId(null);
+                }}
+              >
+                <Field
+                  label="Tag name"
+                  name="name"
+                  defaultValue={editingTag.name}
+                  required
+                  maxLength={50}
+                />
+                <Field
+                  label="Color"
+                  name="color"
+                  type="color"
+                  defaultValue={editingTag.color}
+                  required
+                />
+                <button
+                  type="button"
+                  className="min-h-12 underline"
+                  onClick={() => setEditingTagId(null)}
+                >
+                  Cancel editing
+                </button>
+              </ActionForm>
+            </div>
+          )}
         </section>
       )}
     </div>
