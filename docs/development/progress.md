@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge.**
+**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is in progress on `phase-4/visual-builder`, stacked on Phase 3.**
 
 ## Planning (STEPS 1–9)
 
@@ -17,7 +17,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | 1 Project setup and architecture    | Done        |
 | 2 Authentication and workspaces     | Done        |
 | 3 Workflow CRUD                     | Done        |
-| 4 Visual workflow builder           | Not started |
+| 4 Visual workflow builder           | In progress |
 | 5 Workflow validation               | Not started |
 | 6 Execution engine                  | Not started |
 | 7 Node registry and executors       | Not started |
@@ -105,7 +105,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 
 ## Open items
 
-- Phase 4: visual workflow builder is next. Full graph validation remains planned for Phase 5.
+- Phase 4: the editor now has a 13-node palette, canvas, config forms, history, auto-layout, save/publish actions, and unsaved/revision conflict dialogs. Complete browser end-to-end save/reopen coverage and editor screenshots before marking the phase done. Full graph validation remains planned for Phase 5.
 - Phase 3 browser end-to-end tests remain a follow-up; the user requested regression tests without computer use. Phase 3 was verified with graph unit tests, API integration tests, web component tests, typechecks, lint, and a production web build.
 
 - Confirm CI passes on GitHub after the Phase 1 push.

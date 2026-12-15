@@ -5,6 +5,7 @@ export class ApiRequestError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly details?: unknown,
   ) {
     super(message);
   }
@@ -25,6 +26,7 @@ async function readResponse<T>(response: Response): Promise<T> {
       response.status,
       body.error?.code ?? 'HTTP_ERROR',
       body.error?.message ?? 'The request failed.',
+      body.error?.details,
     );
   return body as T;
 }

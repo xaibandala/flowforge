@@ -1,8 +1,32 @@
 import { describe, expect, it } from 'vitest';
+import { builtInNodeTypes, nodeOutputs } from '../src/definitions/index.js';
 import { nodeTypesMissingExecutors } from '../src/executors/index.js';
 
-describe('node registry completeness', () => {
-  it('has an executor for every defined node type', () => {
-    expect(nodeTypesMissingExecutors()).toEqual([]);
+describe('node definitions', () => {
+  it('registers every MVP type once with a valid default config and handles', () => {
+    expect(builtInNodeTypes).toHaveLength(13);
+    expect(new Set(builtInNodeTypes.map((node) => node.type)).size).toBe(builtInNodeTypes.length);
+    for (const node of builtInNodeTypes) {
+      expect(node.configSchema.safeParse(node.defaultConfig).success, node.type).toBe(true);
+      expect(new Set(node.inputs.map((handle) => handle.id)).size).toBe(node.inputs.length);
+      const outputs = nodeOutputs(node.type, node.defaultConfig);
+      expect(outputs.length, node.type).toBeGreaterThan(0);
+      expect(new Set(outputs.map((handle) => handle.id)).size).toBe(outputs.length);
+      if (node.category === 'trigger') expect(node.inputs).toEqual([]);
+    }
+  });
+
+  it('creates Switch case handles from the current config', () => {
+    expect(
+      nodeOutputs('switch', { cases: [{ value: 'a' }, { value: 'b' }] }).map((handle) => handle.id),
+    ).toEqual(['case_0', 'case_1', 'default']);
+    expect(nodeOutputs('merge', {}).map((handle) => handle.id)).toEqual(['main']);
+    expect(
+      builtInNodeTypes.find((node) => node.type === 'merge')?.inputs.map((handle) => handle.id),
+    ).toEqual(['in_1', 'in_2', 'in_3', 'in_4', 'in_5']);
+  });
+
+  it('keeps definitions separate from executors until Phase 7', () => {
+    expect(nodeTypesMissingExecutors()).toEqual(builtInNodeTypes.map((node) => node.type));
   });
 });

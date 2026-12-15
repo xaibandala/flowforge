@@ -138,6 +138,9 @@ export function WorkflowDetailPage() {
               <h2 id="actions-heading" className="text-lg font-semibold">
                 Actions
               </h2>
+              <Link to={`/workflows/${workflowId}/edit`} className={actionClass}>
+                Open visual editor
+              </Link>
               <VersionHistoryDrawer
                 base={base}
                 workspaceId={workspace!.id}

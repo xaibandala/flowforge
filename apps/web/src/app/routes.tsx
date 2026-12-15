@@ -38,6 +38,12 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            path: 'workflows/:workflowId/edit',
+            lazy: async () => ({
+              Component: (await import('@/features/editor/editor-page')).EditorPage,
+            }),
+          },
+          {
             path: 'workflows/:workflowId',
             lazy: async () => ({
               Component: (await import('@/features/workflows/workflow-detail-page'))
