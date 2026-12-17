@@ -11,6 +11,8 @@ import { autoLayout } from './auto-layout';
 import { ConfigPanel } from './config-panel';
 import { useEditorStore } from './editor-store';
 import { WorkflowCanvas } from './workflow-canvas';
+import { IssuesPanel } from './validation/issues-panel';
+import { issuesFor, useGraphValidation } from './validation/use-validation';
 
 export function EditorPage() {
   const { workflowId } = useParams();
@@ -25,6 +27,8 @@ export function EditorPage() {
   const graph = useEditorStore((state) => state.graph);
   const name = useEditorStore((state) => state.name);
   const revision = useEditorStore((state) => state.draftRevision);
+  const validation = useGraphValidation();
+  const errorCount = validation.issues.filter((issue) => issue.severity === 'error').length;
   const dirty = useEditorStore((state) => state.dirty);
   const selectedNodeId = useEditorStore((state) => state.selectedNodeId);
   const past = useEditorStore((state) => state.past);
@@ -227,7 +231,8 @@ export function EditorPage() {
                   <button
                     type="button"
                     className="min-h-12 rounded border px-3 disabled:opacity-50"
-                    disabled={busy}
+                    disabled={busy || errorCount > 0}
+                    aria-describedby={errorCount ? 'publish-blocked' : undefined}
                     onClick={() => void publish()}
                   >
                     Publish
@@ -255,6 +260,11 @@ export function EditorPage() {
           <p role="status" className="min-h-5 text-sm">
             {notice}
           </p>
+          {canPublish && !readOnly && errorCount > 0 && (
+            <p id="publish-blocked" className="text-sm text-muted-foreground">
+              Fix {errorCount} {errorCount === 1 ? 'error' : 'errors'} below to publish.
+            </p>
+          )}
           <div className="grid gap-4 xl:grid-cols-[12rem_minmax(0,1fr)_20rem]">
             <aside aria-label="Node palette" className="space-y-4 rounded-lg border bg-card p-3">
               <h2 className="font-semibold">Nodes</h2>
@@ -289,11 +299,12 @@ export function EditorPage() {
                 </section>
               ))}
             </aside>
-            <WorkflowCanvas readOnly={readOnly} />
+            <WorkflowCanvas readOnly={readOnly} issues={validation.issues} />
             {selected && !readOnly ? (
               <ConfigPanel
                 key={`${selected.id}:${selected.name}:${JSON.stringify(selected.config)}`}
                 node={selected}
+                issues={issuesFor(validation.issues, { nodeId: selected.id })}
                 onRename={(value) => useEditorStore.getState().renameNode(selected.id, value)}
                 onConfig={(value) => useEditorStore.getState().updateConfig(selected.id, value)}
                 onDelete={() => useEditorStore.getState().deleteNode(selected.id)}
@@ -304,6 +315,7 @@ export function EditorPage() {
               </aside>
             )}
           </div>
+          <IssuesPanel issues={validation.issues} graph={graph} />
         </>
       )}
       {blocker.state === 'blocked' && (

@@ -3,10 +3,15 @@ import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { getNodeDefinition } from '@flowforge/nodes';
-import type { WorkflowGraph } from '@flowforge/shared-types';
+import type { ValidationIssue, WorkflowGraph } from '@flowforge/shared-types';
 import { actionClass, controlClass } from '@/components/common/forms';
 
 type GraphNode = WorkflowGraph['nodes'][number];
+
+/** `config.url.0` → `url`; issues without a config path belong to the whole node. */
+function fieldKeyOf(issue: ValidationIssue): string | undefined {
+  return issue.path?.startsWith('config.') ? issue.path.split('.')[1] : undefined;
+}
 
 function makeSchema(
   fields: NonNullable<ReturnType<typeof getNodeDefinition>>['fields'],
@@ -37,11 +42,14 @@ function makeSchema(
 
 export function ConfigPanel({
   node,
+  issues = [],
   onRename,
   onConfig,
   onDelete,
 }: {
   node: GraphNode;
+  /** Validation issues for this node; config issues are shown under their field. */
+  issues?: readonly ValidationIssue[];
   onRename: (name: string) => boolean;
   onConfig: (config: Record<string, unknown>) => void;
   onDelete: () => void;
@@ -85,6 +93,23 @@ export function ConfigPanel({
         <h2 className="text-lg font-semibold">{definition.displayName}</h2>
         <p className="text-sm text-muted-foreground">{definition.description}</p>
       </div>
+      {issues.some((issue) => !fieldKeyOf(issue)) && (
+        <ul aria-label="Node problems" className="space-y-1 text-sm">
+          {issues
+            .filter((issue) => !fieldKeyOf(issue))
+            .map((issue, index) => (
+              <li
+                key={index}
+                className={
+                  issue.severity === 'error' ? 'text-destructive' : 'text-muted-foreground'
+                }
+              >
+                {issue.severity === 'error' ? 'Error: ' : 'Warning: '}
+                {issue.message}
+              </li>
+            ))}
+        </ul>
+      )}
       <form
         action="#"
         method="post"
@@ -131,7 +156,9 @@ export function ConfigPanel({
         >
           {fields.map((field) => {
             const id = formId + '-' + field.key;
-            const error = errors[field.key]?.message;
+            const saved = issues.find((issue) => fieldKeyOf(issue) === field.key)?.message;
+            // Form errors (unapplied input) win over issues in the saved draft.
+            const error = errors[field.key]?.message ?? saved;
             return (
               <div key={field.key} className="space-y-1.5">
                 <label htmlFor={id} className="block text-sm font-medium">

@@ -17,25 +17,51 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { getNodeDefinition, nodeOutputs } from '@flowforge/nodes';
+import type { ValidationIssue, WorkflowGraph } from '@flowforge/shared-types';
+import { issuesFor } from './validation/use-validation';
 import { useTheme } from '@/components/theme/theme-provider';
 import { canConnect, useEditorStore } from './editor-store';
 
 type CanvasNode = Node<
-  { label: string; nodeType: string; config: Record<string, unknown> },
+  {
+    label: string;
+    nodeType: string;
+    config: Record<string, unknown>;
+    settings: WorkflowGraph['nodes'][number]['settings'];
+    errors: number;
+    warnings: number;
+  },
   'workflowNode'
 >;
 
 function WorkflowNode({ data, selected }: NodeProps<CanvasNode>) {
   const definition = getNodeDefinition(data.nodeType);
   const inputs = definition?.inputs ?? [];
-  const outputs = nodeOutputs(data.nodeType, data.config);
+  const outputs = [
+    ...nodeOutputs(data.nodeType, data.config),
+    ...(data.settings.onError === 'route' ? [{ id: 'error', label: 'Error' }] : []),
+  ];
   return (
     <div
       className={
         'relative min-w-48 rounded-lg border-2 bg-card px-4 py-3 text-card-foreground shadow-sm ' +
-        (selected ? 'border-primary' : 'border-border')
+        (selected ? 'border-primary' : data.errors ? 'border-destructive' : 'border-border')
       }
     >
+      {(data.errors > 0 || data.warnings > 0) && (
+        <span
+          className={
+            'absolute -top-3 right-2 rounded-full px-2 text-xs font-semibold ' +
+            (data.errors
+              ? 'bg-destructive text-white'
+              : 'bg-amber-200 text-amber-950 dark:bg-amber-800 dark:text-amber-50')
+          }
+        >
+          {data.errors
+            ? `${data.errors} ${data.errors === 1 ? 'error' : 'errors'}`
+            : `${data.warnings} ${data.warnings === 1 ? 'warning' : 'warnings'}`}
+        </span>
+      )}
       <p className="text-xs uppercase tracking-wide text-muted-foreground">
         {definition?.category ?? 'Unknown'}
       </p>
@@ -67,38 +93,68 @@ function WorkflowNode({ data, selected }: NodeProps<CanvasNode>) {
 
 const nodeTypes = { workflowNode: WorkflowNode };
 
-function CanvasInner({ readOnly }: { readOnly: boolean }) {
+function CanvasInner({
+  readOnly,
+  issues,
+}: {
+  readOnly: boolean;
+  issues: readonly ValidationIssue[];
+}) {
   const { theme } = useTheme();
   const graph = useEditorStore((state) => state.graph);
   const selectedNodeId = useEditorStore((state) => state.selectedNodeId);
+  const focusRequest = useEditorStore((state) => state.focusRequest);
   const { selectNode, moveNode, connect, deleteNode, deleteEdge, addNode } =
     useEditorStore.getState();
   const flow = useReactFlow<CanvasNode, Edge>();
   const graphNodes = useMemo<CanvasNode[]>(
     () =>
-      graph.nodes.map((node) => ({
-        id: node.id,
-        type: 'workflowNode',
-        position: node.position,
-        selected: selectedNodeId === node.id,
-        data: { label: node.name, nodeType: node.type, config: node.config },
-      })),
-    [graph.nodes, selectedNodeId],
+      graph.nodes.map((node) => {
+        const own = issuesFor(issues, { nodeId: node.id });
+        return {
+          id: node.id,
+          type: 'workflowNode',
+          position: node.position,
+          selected: selectedNodeId === node.id,
+          data: {
+            label: node.name,
+            nodeType: node.type,
+            config: node.config,
+            settings: node.settings,
+            errors: own.filter((issue) => issue.severity === 'error').length,
+            warnings: own.filter((issue) => issue.severity === 'warning').length,
+          },
+        };
+      }),
+    [graph.nodes, selectedNodeId, issues],
   );
   const graphEdges = useMemo<Edge[]>(
     () =>
-      graph.edges.map((edge) => ({
-        id: edge.id,
-        source: edge.source,
-        sourceHandle: edge.sourceHandle,
-        target: edge.target,
-        targetHandle: edge.targetHandle,
-        type: 'smoothstep',
-      })),
-    [graph.edges],
+      graph.edges.map((edge) => {
+        const broken = issuesFor(issues, { edgeId: edge.id }).length > 0;
+        return {
+          id: edge.id,
+          source: edge.source,
+          sourceHandle: edge.sourceHandle,
+          target: edge.target,
+          targetHandle: edge.targetHandle,
+          type: 'smoothstep',
+          ...(broken
+            ? {
+                style: { stroke: 'var(--destructive)', strokeWidth: 2 },
+                ariaLabel: 'Invalid connection',
+              }
+            : {}),
+        };
+      }),
+    [graph.edges, issues],
   );
   useEffect(() => flow.setNodes(graphNodes), [flow, graphNodes]);
   useEffect(() => flow.setEdges(graphEdges), [flow, graphEdges]);
+  useEffect(() => {
+    if (focusRequest)
+      void flow.fitView({ nodes: [{ id: focusRequest.nodeId }], duration: 300, maxZoom: 1.25 });
+  }, [flow, focusRequest]);
 
   function onNodesChange(changes: NodeChangeset<CanvasNode>) {
     for (const change of changes.toArray()) {
@@ -165,10 +221,16 @@ function CanvasInner({ readOnly }: { readOnly: boolean }) {
   );
 }
 
-export function WorkflowCanvas({ readOnly = false }: { readOnly?: boolean }) {
+export function WorkflowCanvas({
+  readOnly = false,
+  issues = [],
+}: {
+  readOnly?: boolean;
+  issues?: readonly ValidationIssue[];
+}) {
   return (
     <ReactFlowProvider>
-      <CanvasInner readOnly={readOnly} />
+      <CanvasInner readOnly={readOnly} issues={issues} />
     </ReactFlowProvider>
   );
 }

@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is complete on `phase-4/visual-builder`, stacked on Phase 3. Next: Phase 5 (workflow validation).**
+**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is complete on `phase-4/visual-builder`, stacked on Phase 3. Phase 5 is complete on `phase-5/validation`, stacked on Phase 4. Next: Phase 6 (execution engine).**
 
 ## Planning (STEPS 1–9)
 
@@ -18,7 +18,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | 2 Authentication and workspaces     | Done        |
 | 3 Workflow CRUD                     | Done        |
 | 4 Visual workflow builder           | Done        |
-| 5 Workflow validation               | Not started |
+| 5 Workflow validation               | Done        |
 | 6 Execution engine                  | Not started |
 | 7 Node registry and executors       | Not started |
 | 8 Background jobs                   | Not started |
@@ -123,9 +123,30 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 - No browser end-to-end test and no screenshots. The user asked for regression tests only (unit and component), no browser testing.
 - Also fixed in this phase: the default rate limit now matches the spec (300/min per user), the throttler runs before the workspace guard, and the login page shows "Email or local username" only in development builds.
 
+## Phase 5 summary
+
+**Built**
+
+- `workflow-core`: one validator for save and publish (engine doc §4), with 9 structural codes and every §4.2 publish code, plus `MULTIPLE_INPUTS` as a warning.
+- Hand-written expression parser (AST, no `eval`): operator precedence, paths, literals, whitelisted functions, forbidden `__proto__`/`prototype`/`constructor`, 1,000-character and depth-32 limits, and node reference extraction.
+- Kahn topological sort with cycle-member reporting, reachability, upstream lookup, and 5-field cron and time zone checks.
+- API: F2/F4 return `meta.warnings`, F7 `POST /workflows/:id/validate` is new, F8 publish returns 422 `WORKFLOW_INVALID` with `details.issues`.
+- Editor: the same validator runs on every change. Problems panel (click focuses the node), error/warning badges on nodes, red invalid edges, issues under config fields, and Publish disabled while errors remain.
+
+**Verified locally**
+
+- 42 `workflow-core` tests (one per validation code, parser attack strings, cycles), 19 API integration tests including validate and the 422 publish, web component tests, lint, format check, typechecks and builds.
+- One existing integration test was updated: it published a disconnected node of an unknown type (`noOp`), which Phase 5 now correctly rejects.
+- The API and worker test timeout is now 20 s: booting a Nest app sometimes took over the 5 s default while other builds ran (the flaky worker and health tests noted in Phase 2).
+
+**Deviations**
+
+- No syntax highlighting for expressions; expression errors appear under the config field instead.
+- No browser tests or screenshots, per the user's request.
+
 ## Open items
 
-- Phase 3 and Phase 4 branches are pushed but not merged; open PRs `phase-3/workflow-crud` → `main`, then `phase-4/visual-builder`.
+- Phase 3, 4 and 5 branches are pushed but not merged; open PRs in order: `phase-3/workflow-crud` → `main`, then `phase-4/visual-builder`, then `phase-5/validation`.
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.
 - Phase 8: extract the infrastructure module duplicated between `api` and `worker` once both use Prisma and BullMQ.

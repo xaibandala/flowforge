@@ -8,9 +8,12 @@ import {
   type ListWorkflowsQuery,
   type PublishWorkflowRequest,
   type UpdateWorkflowRequest,
+  type ValidationIssue,
+  type ValidationResult,
   type WorkflowGraph,
-  workflowGraphSchema,
 } from '@flowforge/shared-types';
+import { getNodeDefinition } from '@flowforge/nodes';
+import { type NodeTypeRegistry, validateWorkflowGraph } from '@flowforge/workflow-core';
 import { AppException } from '../../common/errors/app-exception.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { WorkspaceMembership } from '../../common/workspaces/workspace-access.guard.js';
@@ -32,35 +35,24 @@ function revisionConflict(currentRevision: number): AppException {
     { currentRevision },
   );
 }
-function validateGraph(graph: WorkflowGraph, publishing = false): void {
-  const result = workflowGraphSchema.safeParse(graph);
-  if (!result.success)
+const nodeRegistry: NodeTypeRegistry = { get: getNodeDefinition };
+
+/**
+ * Runs the shared validator (execution-engine.md §4). Errors reject the request with
+ * 422 WORKFLOW_INVALID and `details.issues`; warnings are returned for `meta.warnings`.
+ */
+function checkGraph(graph: unknown, mode: 'save' | 'publish'): ValidationIssue[] {
+  const result = validateWorkflowGraph(graph, nodeRegistry, { mode });
+  if (!result.valid)
     throw new AppException(
       ErrorCode.WORKFLOW_INVALID,
-      'Invalid workflow graph.',
+      mode === 'publish'
+        ? 'Fix the problems in this workflow before publishing.'
+        : 'Invalid workflow graph.',
       HttpStatus.UNPROCESSABLE_ENTITY,
-      result.error.flatten(),
+      { issues: result.issues },
     );
-  const ids = new Set(graph.nodes.map((node) => node.id));
-  const edgeIds = new Set(graph.edges.map((edge) => edge.id));
-  if (
-    ids.size !== graph.nodes.length ||
-    edgeIds.size !== graph.edges.length ||
-    graph.edges.some((edge) => !ids.has(edge.source) || !ids.has(edge.target))
-  ) {
-    throw new AppException(
-      ErrorCode.WORKFLOW_INVALID,
-      'Graph IDs must be unique and edges must connect existing nodes.',
-      HttpStatus.UNPROCESSABLE_ENTITY,
-    );
-  }
-  if (publishing && !graph.nodes.some((node) => node.type === 'manualTrigger')) {
-    throw new AppException(
-      ErrorCode.WORKFLOW_INVALID,
-      'A manual trigger is required to publish.',
-      HttpStatus.UNPROCESSABLE_ENTITY,
-    );
-  }
+  return result.issues.filter((issue) => issue.severity === 'warning');
 }
 
 @Injectable()
@@ -160,7 +152,7 @@ export class WorkflowsService {
 
   async create(member: WorkspaceMembership, body: CreateWorkflowRequest, context: RequestContext) {
     const graph = body.graph ?? emptyWorkflowGraph;
-    validateGraph(graph);
+    const warnings = checkGraph(graph, 'save');
     await this.verifyTags(member.workspaceId, body.tagIds);
     const workflow = await this.prisma.$transaction(async (tx) => {
       const created = await tx.workflow.create({
@@ -188,7 +180,7 @@ export class WorkflowsService {
       );
       return created;
     });
-    return { data: this.dto(workflow, true), meta: { warnings: [] } };
+    return { data: this.dto(workflow, true), meta: { warnings } };
   }
 
   async update(
@@ -204,7 +196,7 @@ export class WorkflowsService {
         'Restore this workflow before editing.',
         HttpStatus.CONFLICT,
       );
-    if (body.graph) validateGraph(body.graph);
+    const warnings = body.graph ? checkGraph(body.graph, 'save') : [];
     if (body.tagIds) await this.verifyTags(member.workspaceId, body.tagIds);
     const graphChanged =
       body.graph === undefined
@@ -256,7 +248,13 @@ export class WorkflowsService {
       );
       return tx.workflow.findUniqueOrThrow({ where: { id }, include });
     });
-    return this.dto(updated, true);
+    return { data: this.dto(updated, true), meta: { warnings } };
+  }
+
+  /** F7: publish-time validation of the current draft, without publishing. */
+  async validate(member: WorkspaceMembership, id: string): Promise<ValidationResult> {
+    const workflow = await this.find(member.workspaceId, id);
+    return validateWorkflowGraph(workflow.draftGraph, nodeRegistry, { mode: 'publish' });
   }
 
   async remove(member: WorkspaceMembership, id: string, context: RequestContext) {
@@ -327,7 +325,7 @@ export class WorkflowsService {
         'The draft matches the published version.',
         HttpStatus.CONFLICT,
       );
-    validateGraph(before.draftGraph as WorkflowGraph, true);
+    checkGraph(before.draftGraph, 'publish');
     const result = await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.workflow.updateMany({
         where: {

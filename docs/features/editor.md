@@ -21,7 +21,7 @@ The editor lives at `/workflows/:workflowId/edit`. Open it from a workflow's det
 | Changing IF/Switch outputs drops edges from handles that no longer exist       | `updateConfig`                       |
 | At most 200 nodes and 2,000 edges                                              | `addNode`, `canConnect`              |
 
-Full validation (cycles, missing triggers, expression references) arrives in Phase 5 and is shared with the API.
+Full validation (Phase 5) runs on every change with the same code as the API (`validateWorkflowGraph` in `workflow-core`, engine doc §4). Problems appear in a panel under the canvas (click one to center its node), as badges on nodes, as red edges, and under the affected config field. Publish is disabled while errors remain.
 
 ## History and shortcuts
 

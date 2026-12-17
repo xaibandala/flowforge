@@ -79,7 +79,17 @@ export class WorkflowsController {
     @Body(new ZodValidationPipe(updateWorkflowSchema)) body: UpdateWorkflowRequest,
     @Ctx() context: RequestContext,
   ) {
-    return { data: await this.workflows.update(member, id, body, context), meta: { warnings: [] } };
+    return this.workflows.update(member, id, body, context);
+  }
+
+  @Post(':workflowId/validate')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('workflows.read')
+  async validate(
+    @CurrentMembership() member: WorkspaceMembership,
+    @Param('workflowId') id: string,
+  ) {
+    return { data: await this.workflows.validate(member, id) };
   }
 
   @Delete(':workflowId')

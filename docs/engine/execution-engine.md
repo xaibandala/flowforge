@@ -122,15 +122,23 @@ Adding a node type means writing one definition and one executor and registering
 
 Two levels, both in `workflow-core`, used by the API and the editor (same code):
 
+Entry point: `validateWorkflowGraph(graph, registry, { mode: 'save' | 'publish' })` in `packages/workflow-core/src/validation/validate.ts`. The registry is passed in (the API and editor pass `@flowforge/nodes`), so `workflow-core` does not depend on the node package. Each issue is `{ code, severity, nodeId?, edgeId?, path?, message }`; `path` is a dotted location inside the node such as `config.url`. Codes are listed in `ValidationCode` (`packages/shared-types/src/validation.ts`).
+
 ### 4.1 Save-time (structural, allows incomplete work)
 
-- Graph matches the Zod schema and size limits (200 nodes, 2 MB)
-- Node IDs and names are unique
-- Every node type exists in the registry
-- Edges reference existing nodes and valid handles; no duplicate edges
-- No edge targets a trigger node
+| Check                                                                       | Code                  |
+| --------------------------------------------------------------------------- | --------------------- |
+| Graph matches the Zod schema and size limits (200 nodes, 2,000 edges, 2 MB) | `INVALID_GRAPH`       |
+| Node IDs are unique                                                         | `DUPLICATE_NODE_ID`   |
+| Node names are unique (case-insensitive)                                    | `DUPLICATE_NODE_NAME` |
+| Edge IDs are unique                                                         | `DUPLICATE_EDGE_ID`   |
+| Every node type exists in the registry, at a supported `typeVersion`        | `UNKNOWN_NODE_TYPE`   |
+| Edges reference existing nodes                                              | `INVALID_EDGE`        |
+| Edges use handles the nodes have (`error` only with `onError: "route"`)     | `INVALID_HANDLE`      |
+| No duplicate edges (same source handle and target handle)                   | `DUPLICATE_EDGE`      |
+| No edge targets a trigger node                                              | `TRIGGER_INPUT`       |
 
-Incomplete config is allowed in a draft. Issues are returned as warnings so the editor can show them.
+Incomplete config is allowed in a draft. Issues are returned as warnings (`meta.warnings` on F2/F4) so the editor can show them. `INVALID_GRAPH`, `DUPLICATE_NODE_ID`, `DUPLICATE_EDGE_ID` and `INVALID_EDGE` are errors even in a draft, because they make the stored graph unusable; the API refuses such a save with 422 `WORKFLOW_INVALID`.
 
 ### 4.2 Publish-time (everything must be runnable)
 
@@ -149,6 +157,14 @@ Everything from 4.1 as errors, plus:
 | Schedule cron is valid and at least 1 minute apart                                         | `INVALID_SCHEDULE`     |
 
 A non-Merge node with more than one incoming edge produces the warning `MULTIPLE_INPUTS`: allowed (for example two IF branches joining again), but it fails at runtime if more than one of those edges is active (section 5.3).
+
+Implementation notes:
+
+- `CYCLE_DETECTED` is reported once per node on the loop. Nodes that are only downstream of a loop are not listed.
+- `INVALID_CREDENTIAL` checks that required slots are filled. The type check runs only when the caller passes `credentialTypes` (the API will once credentials exist, Phase 12).
+- `INVALID_SCHEDULE` covers a 5-field cron (numbers, ranges, lists, steps, month and weekday names) and the IANA time zone. A 6-field (seconds) cron is refused, so runs are at least one minute apart.
+- Expression checks look at every string in `config`. `EXPRESSION_SYNTAX` covers parse errors (section 5.4). `EXPRESSION_REFERENCE` covers `$node["Name"]` naming an unknown node or one that is not upstream, `$node` with a computed name, and root variables outside the expression context.
+- The editor runs the same validator on every change, shows issues in a panel, on the nodes and edges, and under config fields, and disables Publish while errors remain. F7 returns the same result; F8 refuses with 422 `WORKFLOW_INVALID` and `details.issues`.
 
 ---
 
@@ -227,7 +243,7 @@ runExecution(executionId):
 | `$execution`           | `{ id, mode, startedAt }`                                                               |
 | `$workflow`            | `{ id, name }`                                                                          |
 
-**Grammar** (parsed by a small hand-written parser into an AST; evaluated by walking the AST; no `eval`, `Function` or `vm`, R6):
+**Grammar** (parsed by a small hand-written parser into an AST in `workflow-core/src/expressions/parser.ts`; evaluated by walking the AST; no `eval`, `Function` or `vm`, R6). The first `}}` closes an expression, so an object literal at the end of an expression needs a space before its closing brace (`{{ { a: 1 } }}`):
 
 - Literals: strings, numbers, `true`, `false`, `null`, array and object literals
 - Paths: `a.b`, `a["b c"]`, `a[0]`

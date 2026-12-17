@@ -22,6 +22,11 @@
   "devDependencies": {
     "@flowforge/config": "workspace:*",
     "tsup": "^9.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@flowforge/nodes": "workspace:*"
+  },
+  "dependencies": {
+    "@flowforge/node-sdk": "workspace:*",
+    "@flowforge/shared-types": "workspace:*"
   }
 }

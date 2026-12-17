@@ -17,6 +17,9 @@ export interface EditorState {
   load: (graph: WorkflowGraph, name: string, revision: number) => void;
   markSaved: (graph: WorkflowGraph, name: string, revision: number) => void;
   selectNode: (id: string | null) => void;
+  /** Asks the canvas to select and center a node; `tick` changes on every request. */
+  focusRequest: { nodeId: string; tick: number } | null;
+  focusNode: (id: string) => void;
   setName: (name: string) => void;
   addNode: (type: string, position: { x: number; y: number }) => string | null;
   renameNode: (id: string, name: string) => boolean;
@@ -65,7 +68,11 @@ export function canConnect(
   if (!sourceNode || !targetNode || source === target || graph.edges.length >= 2000) return false;
   const targetDefinition = getNodeDefinition(targetNode.type);
   if (!targetDefinition || targetDefinition.category === 'trigger') return false;
-  if (!nodeOutputs(sourceNode.type, sourceNode.config).some((h) => h.id === sourceHandle))
+  const routesErrors = sourceNode.settings.onError === 'route' && sourceHandle === 'error';
+  if (
+    !routesErrors &&
+    !nodeOutputs(sourceNode.type, sourceNode.config).some((h) => h.id === sourceHandle)
+  )
     return false;
   if (!targetDefinition.inputs.some((h) => h.id === targetHandle)) return false;
   return !graph.edges.some(
@@ -118,6 +125,13 @@ export const createEditorStore = () =>
       },
       selectNode(id) {
         set({ selectedNodeId: id });
+      },
+      focusRequest: null,
+      focusNode(id) {
+        set((state) => ({
+          selectedNodeId: id,
+          focusRequest: { nodeId: id, tick: (state.focusRequest?.tick ?? 0) + 1 },
+        }));
       },
       setName(name) {
         if (name !== get().name) commit({ graph: get().graph, name });

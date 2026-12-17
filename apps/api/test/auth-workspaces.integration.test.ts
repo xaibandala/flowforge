@@ -773,13 +773,22 @@ describe.skipIf(!enabled)('authentication and workspaces with MySQL and Redis', 
         ...graph.nodes,
         {
           id: 'task-1',
-          type: 'noOp',
+          type: 'logMessage',
           typeVersion: 1,
           name: 'Task',
           position: { x: 200, y: 0 },
-          config: {},
+          config: { level: 'info', message: 'Started {{ $trigger }}' },
           credentials: {},
           settings: {},
+        },
+      ],
+      edges: [
+        {
+          id: 'e-1',
+          source: 'manual-trigger',
+          sourceHandle: 'main',
+          target: 'task-1',
+          targetHandle: 'main',
         },
       ],
     };
@@ -831,5 +840,63 @@ describe.skipIf(!enabled)('authentication and workspaces with MySQL and Redis', 
       .send({ expectedRevision: 2 })
       .expect(409);
     expect(stale.body.error.code).toBe('WORKFLOW_REVISION_CONFLICT');
+  });
+
+  it('validates drafts and refuses to publish invalid workflows with the same issues', async () => {
+    const base = v1 + '/workspaces/' + workspaceId + '/workflows';
+    const auth = { Authorization: 'Bearer ' + owner.token };
+    const node = (id: string, name: string, message: string) => ({
+      id,
+      type: 'logMessage',
+      typeVersion: 1,
+      name,
+      position: { x: 0, y: 0 },
+      config: { level: 'info', message },
+      credentials: {},
+      settings: {},
+    });
+    const draft = {
+      schemaVersion: 1,
+      nodes: [node('a', 'First', '{{ $node["Second"].output }}'), node('b', 'Second', 'hi')],
+      edges: [
+        { id: 'e1', source: 'a', sourceHandle: 'main', target: 'b', targetHandle: 'main' },
+        { id: 'e2', source: 'a', sourceHandle: 'main', target: 'b', targetHandle: 'main' },
+      ],
+    };
+
+    // Incomplete drafts save, with structural problems returned as warnings.
+    const created = await request(server())
+      .post(base)
+      .set(auth)
+      .send({ name: 'Broken', graph: draft })
+      .expect(201);
+    expect(created.body.meta.warnings.map((w: { code: string }) => w.code)).toEqual([
+      'DUPLICATE_EDGE',
+    ]);
+    const id = created.body.data.id as string;
+
+    const validated = await request(server())
+      .post(base + '/' + id + '/validate')
+      .auth(viewer.token, { type: 'bearer' })
+      .expect(200);
+    expect(validated.body.data.valid).toBe(false);
+    const codes = validated.body.data.issues.map((issue: { code: string }) => issue.code);
+    expect(codes).toEqual(['DUPLICATE_EDGE', 'NO_TRIGGER', 'EXPRESSION_REFERENCE']);
+
+    const rejected = await request(server())
+      .post(base + '/' + id + '/publish')
+      .set(auth)
+      .send({ expectedRevision: 1 })
+      .expect(422);
+    expect(rejected.body.error.code).toBe('WORKFLOW_INVALID');
+    expect(rejected.body.error.details.issues).toEqual(validated.body.data.issues);
+
+    // A corrupt graph is refused even as a draft.
+    const corrupt = await request(server())
+      .patch(base + '/' + id)
+      .set(auth)
+      .send({ expectedRevision: 1, graph: { ...draft, nodes: [draft.nodes[0]] } })
+      .expect(422);
+    expect(corrupt.body.error.details.issues[0].code).toBe('INVALID_EDGE');
   });
 });
