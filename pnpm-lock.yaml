@@ -250,6 +250,9 @@ importers:
       '@flowforge/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@flowforge/node-sdk':
+        specifier: workspace:*
+        version: link:../../packages/node-sdk
       '@flowforge/server-common':
         specifier: workspace:*
         version: link:../../packages/server-common

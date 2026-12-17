@@ -38,6 +38,34 @@ Run `pnpm test:integration` for endpoint tests against MySQL and Redis. This com
 
 The endpoint suite covers account creation, personal workspaces, duplicate emails, verification, login errors, cookie rotation and reuse, CSRF Origin checks, logout, profile/password updates, resets, workspace CRUD, every cross-workspace route, role restrictions, invitations, ownership transfer and Redis throttling.
 
+## Outbound HTTP and SSRF (Phase 7, risk R5)
+
+Workflows choose the URLs that the HTTP Request node calls, so the worker must not become a way into the private network. Nodes get HTTP only through `NodeContext.http`; the worker's adapter is `NodeSafeHttpClient` (`apps/worker/src/adapters/safe-http`).
+
+**For every hop, including each redirect:**
+
+1. **Parse.** Only `http:` and `https:` URLs. The WHATWG URL parser normalizes decimal (`2130706433`), octal (`0177.0.0.1`), hex (`0x7f.1`) and short (`127.1`) IPv4 forms before any check, so they are checked as the address they mean.
+2. **Name check.** `localhost` and `*.localhost` (with or without a trailing dot) are refused without DNS.
+3. **Resolve and check.** The host is resolved to all of its addresses. If **any** address is not public, the request is refused (`SSRF_BLOCKED`, not retried).
+4. **Pin.** The socket's DNS lookup is replaced by one that returns only the checked addresses, so an answer that changes between check and connect (DNS rebinding) cannot send the request elsewhere. TLS still verifies the certificate against the hostname.
+
+**Refused addresses** (`isPublicAddress`): IPv4 `0/8`, `10/8`, `100.64/10`, `127/8`, `169.254/16` (cloud metadata), `172.16/12`, `192.0.0/24`, `192.0.2/24`, `192.88.99/24`, `192.168/16`, `198.18/15`, `198.51.100/24`, `203.0.113/24`, `224/4`, `240/4`. IPv6: `::`, `::1`, unique local `fc00::/7`, link-local `fe80::/10`, site-local `fec0::/10`, multicast, documentation `2001:db8::/32`, and anything outside global unicast `2000::/3`. IPv6 forms that embed IPv4 (mapped `::ffff:a.b.c.d`, compatible `::a.b.c.d`, NAT64 `64:ff9b::/96`, 6to4 `2002::/16`) are judged by the embedded IPv4 address.
+
+**Redirects** are followed by hand, at most 5, each through steps 1 to 4. When a redirect leaves the original origin, `Authorization`, `Cookie` and `X-API-Key` are dropped. 303, and 301/302 after a non-GET, become GET without a body.
+
+**Limits.** 30 s per request including redirects and reading the body (a node can ask for less, never more), 10 MB response body (checked against `Content-Length` and while streaming), `Accept-Encoding: identity` so no compressed body can expand past the limit. Workflows cannot set `Host`, `Connection`, `Content-Length`, `Transfer-Encoding`, `Proxy-Authorization` and other framing headers.
+
+**Errors** are `NodeError`s: `SSRF_BLOCKED`, `INVALID_URL`, `TOO_MANY_REDIRECTS`, `RESPONSE_TOO_LARGE` (not retried); `HTTP_TIMEOUT`, `NETWORK_ERROR` (retried if the node allows); `HTTP_ABORTED` on cancel. In the HTTP Request node, 5xx and 429 responses fail as retryable, other non-2xx responses fail at once.
+
+**Tests** (`apps/worker/test/safe-http.test.ts`) use a local server and a fake resolver, with no outside network: every address form above, DNS names that resolve to private addresses (or to one private among public ones), redirects to private addresses in literal, IPv6-mapped and decimal form, time and size limits, cancellation, and credential stripping on cross-origin redirects. Only the tests relax the address policy, to allow the local server's `127.0.0.1`.
+
+**Not covered yet:** an outbound proxy or egress firewall as a second layer (Phase 15 deployment), and per-workspace request quotas (Phase 13).
+
+## Other node inputs
+
+- Transform Data refuses output paths containing `__proto__`, `prototype` or `constructor`, so mappings cannot pollute prototypes.
+- The Webhook Trigger removes `Authorization`, `Cookie`, `Set-Cookie`, `Proxy-Authorization`, `X-API-Key` and the FlowForge signature header from its output.
+
 ## Later phases
 
-SSRF defenses, safe expressions, credential encryption/redaction, demo quotas and retention are tracked in the roadmap for their corresponding implementation phases.
+Safe expressions are described in [execution-engine.md](../engine/execution-engine.md) §4. Credential encryption/redaction, demo quotas and retention are tracked in the roadmap for their corresponding implementation phases.

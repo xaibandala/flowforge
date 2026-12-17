@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@flowforge/database": "workspace:*",
+    "@flowforge/node-sdk": "workspace:*",
     "@flowforge/server-common": "workspace:*",
     "@flowforge/shared-types": "workspace:*",
     "@nestjs/common": "^12.6.3",

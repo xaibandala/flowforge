@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is complete on `phase-4/visual-builder`, stacked on Phase 3. Phase 5 is complete on `phase-5/validation`, stacked on Phase 4. Phase 6 is complete on `phase-6/execution-engine`, stacked on Phase 5. Next: Phase 7 (node registry and executors).**
+**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is complete on `phase-4/visual-builder`, stacked on Phase 3. Phase 5 is complete on `phase-5/validation`, stacked on Phase 4. Phase 6 is complete on `phase-6/execution-engine`, stacked on Phase 5. Phase 7 is complete on `phase-7/node-executors`, stacked on Phase 6. Next: Phase 8 (BullMQ background jobs).**
 
 ## Planning (STEPS 1–9)
 
@@ -20,7 +20,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | 4 Visual workflow builder           | Done        |
 | 5 Workflow validation               | Done        |
 | 6 Execution engine                  | Done        |
-| 7 Node registry and executors       | Not started |
+| 7 Node registry and executors       | Done        |
 | 8 Background jobs                   | Not started |
 | 9 Webhook triggers                  | Not started |
 | 10 Scheduled workflows              | Not started |
@@ -163,9 +163,29 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 
 - Merge modes are left to the Phase 7 executor; the engine supplies the input map and `connectedInputs`. `combineByKey` is not in the node definition yet.
 
+## Phase 7 summary
+
+**Built**
+
+- Executors for all 13 MVP nodes in `packages/nodes/src/executors` (Send Email stays in Phase 12): triggers, HTTP Request, Log Message, Transform Data, IF/ELSE (12 operators, all/any), Switch, Merge (append, object, requireAll), Delay (duration or date, at most 30 days), Set Variables, JSON Parser and Error Handler.
+- `createBuiltInRegistry()` and a completeness test: every definition has an executor.
+- `node-sdk`: `SafeHttpClient` and `CredentialResolver` in `NodeContext`; the engine takes them as dependencies (credentials implemented in Phase 12).
+- `NodeSafeHttpClient` in the worker: resolve, check every address, pin the socket, re-check each redirect, 30 s and 10 MB limits, no compression. See [security.md](../security/security.md).
+- Node schemas accept resolved expression values (any JSON) in expression fields; IF operators are a fixed list.
+
+**Verified locally**
+
+- 45 `nodes` tests (success, invalid input and failure for each executor) and 67 SSRF/HTTP client tests against a local server with a fake resolver.
+- 3 end-to-end engine runs with the real built-in nodes: HTTP → variables → IF → transform → merge with expressions, error routing to the Error Handler, and Delay waiting.
+
+**Deviations**
+
+- Switch compares values loosely (`"2"` matches `2`), like IF's `equals`, since expressions and typed text mix.
+- No real outbound proxy yet; noted in security.md for Phase 15.
+
 ## Open items
 
-- Phase 3 to 6 branches are pushed but not merged; open PRs in order: `phase-3/workflow-crud` → `main`, then `phase-4/visual-builder`, `phase-5/validation`, `phase-6/execution-engine`.
+- Phase 3 to 7 branches are pushed but not merged; open PRs in order: `phase-3/workflow-crud` → `main`, then `phase-4/visual-builder`, `phase-5/validation`, `phase-6/execution-engine`, `phase-7/node-executors`.
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.
 - Phase 8: extract the infrastructure module duplicated between `api` and `worker` once both use Prisma and BullMQ.

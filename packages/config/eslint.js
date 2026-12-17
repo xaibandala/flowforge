@@ -77,6 +77,25 @@ export default defineConfig(
     },
   },
   {
+    // Engine tests may run the real executors; tests are never bundled for the browser.
+    files: ['packages/workflow-core/test/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: serverOnlyImports.filter((entry) => entry.name !== '@flowforge/nodes/executors'),
+          patterns: [
+            {
+              group: ['node:*'],
+              message: 'Browser-safe package: Node.js built-ins are not allowed.',
+            },
+            { group: ['**/apps/**'], message: 'Packages must not import from apps.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['apps/web/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
     plugins: { 'react-hooks': reactHooks },

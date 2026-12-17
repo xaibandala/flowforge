@@ -1,4 +1,9 @@
-import { type LogLevel, NodeError } from '@flowforge/node-sdk';
+import {
+  type CredentialResolver,
+  type LogLevel,
+  NodeError,
+  type SafeHttpClient,
+} from '@flowforge/node-sdk';
 import type { WorkflowGraph } from '@flowforge/shared-types';
 import { ExpressionError, resolveConfig } from '../expressions/evaluator.js';
 import type {
@@ -37,7 +42,20 @@ export interface EngineDependencies {
   scheduler: ResumeScheduler;
   /** 0..1, used for retry backoff jitter. Defaults to Math.random. */
   random?: () => number;
+  /** SSRF-safe HTTP client given to nodes (the worker's adapter). */
+  http?: SafeHttpClient;
+  /** Builds a resolver for a node's credential bindings (slot → credential ID). Phase 12. */
+  credentials?: (bindings: Record<string, string>) => CredentialResolver;
 }
+
+const unavailableHttp: SafeHttpClient = {
+  request: () =>
+    Promise.reject(new NodeError('HTTP_UNAVAILABLE', 'HTTP requests are not available here.')),
+};
+const unavailableCredentials: CredentialResolver = {
+  get: () =>
+    Promise.reject(new NodeError('CREDENTIALS_UNAVAILABLE', 'Credentials are not available here.')),
+};
 
 const FINISHED = new Set<NodeStatus>(['SUCCESS', 'FAILED', 'SKIPPED', 'CANCELLED']);
 
@@ -340,6 +358,8 @@ class ExecutionRun {
               workflowId: this.execution.workflowId,
               mode: this.execution.mode,
             },
+            http: this.deps.http ?? unavailableHttp,
+            credentials: this.deps.credentials?.(node.credentials) ?? unavailableCredentials,
             connectedInputs: [
               ...new Set(
                 this.plan.edges

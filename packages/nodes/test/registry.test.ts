@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { builtInNodeTypes, nodeOutputs } from '../src/definitions/index.js';
-import { nodeTypesMissingExecutors } from '../src/executors/index.js';
+import { createBuiltInRegistry, nodeTypesMissingExecutors } from '../src/executors/index.js';
 
 describe('node definitions', () => {
   it('registers every MVP type once with a valid default config and handles', () => {
@@ -26,7 +26,13 @@ describe('node definitions', () => {
     ).toEqual(['in_1', 'in_2', 'in_3', 'in_4', 'in_5']);
   });
 
-  it('keeps definitions separate from executors until Phase 7', () => {
-    expect(nodeTypesMissingExecutors()).toEqual(builtInNodeTypes.map((node) => node.type));
+  it('has an executor for every definition (registry completeness)', () => {
+    expect(nodeTypesMissingExecutors()).toEqual([]);
+    const registry = createBuiltInRegistry();
+    for (const node of builtInNodeTypes) {
+      expect(registry.getDefinition(node.type)).toBe(node);
+      expect(registry.getExecutor(node.type)?.type).toBe(node.type);
+    }
+    expect(registry.getExecutor('unknown')).toBeUndefined();
   });
 });

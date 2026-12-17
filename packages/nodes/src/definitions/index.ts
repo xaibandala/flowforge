@@ -5,6 +5,27 @@ const main: HandleSpec = { id: 'main', label: 'Main' };
 const textMap = z.record(z.string(), z.string());
 const level = z.enum(['debug', 'info', 'warn', 'error']);
 const method = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+/**
+ * A field whose value may be an expression. Configs are validated twice: as typed in the
+ * editor (strings) and after expressions are resolved (any JSON value), so both must pass.
+ */
+const expressionValue = z.unknown();
+
+export const IF_OPERATORS = [
+  'equals',
+  'notEquals',
+  'contains',
+  'notContains',
+  'startsWith',
+  'endsWith',
+  'greaterThan',
+  'greaterOrEqual',
+  'lessThan',
+  'lessOrEqual',
+  'isEmpty',
+  'isNotEmpty',
+] as const;
+export const MAX_DELAY_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const builtInNodeTypes: readonly NodeDefinition[] = [
   {
@@ -74,7 +95,7 @@ export const builtInNodeTypes: readonly NodeDefinition[] = [
       url: z.string(),
       headers: textMap,
       query: textMap,
-      body: z.string(),
+      body: expressionValue,
       responseType: z.enum(['json', 'text']),
     }),
     defaultConfig: {
@@ -116,7 +137,7 @@ export const builtInNodeTypes: readonly NodeDefinition[] = [
     icon: 'list',
     inputs: [main],
     outputs: [main],
-    configSchema: z.object({ level, message: z.string() }),
+    configSchema: z.object({ level, message: expressionValue }),
     defaultConfig: { level: 'info', message: '' },
     fields: [
       {
@@ -138,7 +159,7 @@ export const builtInNodeTypes: readonly NodeDefinition[] = [
     inputs: [main],
     outputs: [main],
     configSchema: z.object({
-      mappings: z.array(z.object({ outputPath: z.string(), expression: z.string() })),
+      mappings: z.array(z.object({ outputPath: z.string().min(1), expression: expressionValue })),
       keepInput: z.boolean(),
     }),
     defaultConfig: { mappings: [], keepInput: true },
@@ -166,7 +187,13 @@ export const builtInNodeTypes: readonly NodeDefinition[] = [
     ],
     configSchema: z.object({
       mode: z.enum(['all', 'any']),
-      conditions: z.array(z.object({ left: z.string(), operator: z.string(), right: z.string() })),
+      conditions: z.array(
+        z.object({
+          left: expressionValue,
+          operator: z.enum(IF_OPERATORS),
+          right: expressionValue.optional(),
+        }),
+      ),
     }),
     defaultConfig: { mode: 'all', conditions: [] },
     fields: [
@@ -198,8 +225,8 @@ export const builtInNodeTypes: readonly NodeDefinition[] = [
       { id: 'default', label: 'Default' },
     ],
     configSchema: z.object({
-      value: z.string(),
-      cases: z.array(z.object({ value: z.string(), label: z.string() })).max(10),
+      value: expressionValue,
+      cases: z.array(z.object({ value: expressionValue, label: z.string() })).max(10),
     }),
     defaultConfig: { value: '', cases: [] },
     fields: [
@@ -245,7 +272,7 @@ export const builtInNodeTypes: readonly NodeDefinition[] = [
     outputs: [main],
     configSchema: z.object({
       mode: z.enum(['duration', 'until']),
-      durationMs: z.number().nonnegative(),
+      durationMs: z.number().int().min(1000).max(MAX_DELAY_MS),
       until: z.string(),
     }),
     defaultConfig: { mode: 'duration', durationMs: 1000, until: '' },
@@ -273,7 +300,12 @@ export const builtInNodeTypes: readonly NodeDefinition[] = [
     inputs: [main],
     outputs: [main],
     configSchema: z.object({
-      variables: z.array(z.object({ key: z.string(), expression: z.string() })),
+      variables: z.array(
+        z.object({
+          key: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'Use letters, digits and _'),
+          expression: expressionValue,
+        }),
+      ),
     }),
     defaultConfig: { variables: [] },
     fields: [{ key: 'variables', label: 'Variables', kind: 'json' }],
@@ -287,7 +319,7 @@ export const builtInNodeTypes: readonly NodeDefinition[] = [
     icon: 'file-json',
     inputs: [main],
     outputs: [main],
-    configSchema: z.object({ source: z.string(), mode: z.enum(['parse', 'stringify']) }),
+    configSchema: z.object({ source: expressionValue, mode: z.enum(['parse', 'stringify']) }),
     defaultConfig: { source: '', mode: 'parse' },
     fields: [
       { key: 'source', label: 'Source expression', kind: 'text' },
@@ -311,7 +343,7 @@ export const builtInNodeTypes: readonly NodeDefinition[] = [
     icon: 'shield-alert',
     inputs: [main],
     outputs: [main],
-    configSchema: z.object({ level, output: z.string() }),
+    configSchema: z.object({ level, output: expressionValue }),
     defaultConfig: { level: 'error', output: '' },
     fields: [
       {

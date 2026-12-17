@@ -54,10 +54,47 @@ export interface NodeContext<TConfig = unknown> {
     error(message: string): void;
   };
   execution: { id: string; workflowId: string; mode: ExecutionMode };
+  /** SSRF-protected HTTP client (risk R5). The only way a node may make HTTP calls. */
+  http: SafeHttpClient;
+  /** Decrypts the credentials bound to this node's slots on demand (Phase 12, R7). */
+  credentials: CredentialResolver;
   /** Input handles that have an edge, active or not (Merge `requireAll`). */
   connectedInputs: readonly string[];
   /** Set when a waiting node is resumed. */
   resumeState?: unknown;
+}
+
+export interface HttpRequest {
+  method: string;
+  url: string;
+  headers?: Record<string, string>;
+  body?: string;
+  /** Per-request limit; the client also has its own maximum. */
+  timeoutMs?: number;
+  maxResponseBytes?: number;
+  signal?: AbortSignal;
+}
+
+export interface HttpResponse {
+  status: number;
+  /** Lower-case header names. */
+  headers: Record<string, string>;
+  body: string;
+  /** Final URL after redirects. */
+  url: string;
+}
+
+/**
+ * Rejects private, loopback and link-local destinations (also after DNS and on every
+ * redirect) and enforces time and size limits. Failures are NodeErrors: `SSRF_BLOCKED`,
+ * `INVALID_URL`, `HTTP_TIMEOUT`, `RESPONSE_TOO_LARGE`, `TOO_MANY_REDIRECTS`, `NETWORK_ERROR`.
+ */
+export interface SafeHttpClient {
+  request(request: HttpRequest): Promise<HttpResponse>;
+}
+
+export interface CredentialResolver {
+  get(slot: string): Promise<Record<string, string>>;
 }
 
 export type NodeResult =
