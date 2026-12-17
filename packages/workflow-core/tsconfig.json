@@ -1,7 +1,9 @@
 {
   "extends": "@flowforge/config/tsconfig/base.json",
   "compilerOptions": {
+    // Browser-safe package: web-standard APIs (AbortController, timers) come from the DOM lib.
+    "lib": ["ES2023", "DOM"],
     "types": []
   },
-  "include": ["src", "test", "tsup.config.ts"]
+  "include": ["src", "test", "tsup.config.ts", "vitest.config.ts"]
 }

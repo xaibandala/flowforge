@@ -265,10 +265,11 @@ flowchart LR
 
 ## 9. Architecture Decision Records
 
-| ADR                                                             | Decision                                                                    |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| [0001](decisions/0001-modular-monolith.md)                      | Modular monolith with separate `api` and `worker` processes                 |
-| [0002](decisions/0002-database-is-execution-source-of-truth.md) | MySQL is the source of truth for execution state; BullMQ only delivers work |
-| [0003](decisions/0003-graph-stored-as-json.md)                  | Workflow graphs stored as validated JSON documents                          |
-| [0004](decisions/0004-framework-free-engine.md)                 | Execution engine is a framework-free package using ports and adapters       |
-| [0005](decisions/0005-esm-and-vitest.md)                        | ES modules everywhere, NestJS 12, Vitest instead of Jest, TypeScript 6      |
+| ADR                                                             | Decision                                                                     |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [0001](decisions/0001-modular-monolith.md)                      | Modular monolith with separate `api` and `worker` processes                  |
+| [0002](decisions/0002-database-is-execution-source-of-truth.md) | MySQL is the source of truth for execution state; BullMQ only delivers work  |
+| [0003](decisions/0003-graph-stored-as-json.md)                  | Workflow graphs stored as validated JSON documents                           |
+| [0004](decisions/0004-framework-free-engine.md)                 | Execution engine is a framework-free package using ports and adapters        |
+| [0005](decisions/0005-esm-and-vitest.md)                        | ES modules everywhere, NestJS 12, Vitest instead of Jest, TypeScript 6       |
+| [0006](decisions/0006-engine-recovery-rules.md)                 | Engine reruns nodes left RUNNING by a crash; retries copy only SUCCESS nodes |

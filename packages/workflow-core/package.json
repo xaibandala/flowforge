@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "files": [
@@ -17,13 +21,16 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
     "@flowforge/config": "workspace:*",
+    "@flowforge/nodes": "workspace:*",
+    "@vitest/coverage-v8": "^5.1.2",
     "tsup": "^9.0.0",
     "vitest": "^5.1.2",
-    "@flowforge/nodes": "workspace:*"
+    "zod": "4.6.7"
   },
   "dependencies": {
     "@flowforge/node-sdk": "workspace:*",

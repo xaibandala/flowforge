@@ -100,15 +100,21 @@ interface NodeContext<TConfig> {
   input: JsonValue; // or Record<handle, JsonValue> for Merge
   signal: AbortSignal; // aborted on timeout or cancel
   log: NodeLogger;
-  http: SafeHttpClient; // SSRF-protected (R5)
-  mail: Mailer;
+  connectedInputs: string[]; // input handles that have an edge (Merge requireAll)
+  http: SafeHttpClient; // SSRF-protected (R5); added in Phase 7
+  mail: Mailer; // Phase 7
   credentials: { get(slot: string): Promise<Record<string, string>> }; // decrypted on demand (R7)
   execution: { id: string; workflowId: string; mode: ExecutionMode };
   resumeState?: JsonValue; // set when resuming a waiting node
 }
 
 type NodeResult =
-  | { kind: 'success'; output: JsonValue; branches?: string[] } // branches default ['main']
+  | {
+      kind: 'success';
+      output: JsonValue;
+      branches?: string[];
+      variables?: Record<string, JsonValue>;
+    } // branches default ['main']; variables feed $vars
   | { kind: 'wait'; resumeAt: Date; state?: JsonValue };
 ```
 
@@ -197,7 +203,7 @@ runExecution(executionId):
     if node is not the trigger and active is empty:
       markSkipped(node); continue
 
-    if not store.claimNode(node, from=[PENDING, WAITING], to=RUNNING): continue
+    if not store.claimNode(node, from=[PENDING, WAITING, RUNNING], to=RUNNING): continue   # RUNNING = left by a crash (ADR-0006)
 
     input   = buildInput(node, active, state)          # may fail: MULTIPLE_ACTIVE_INPUTS
     config  = resolveExpressions(node.config, context(state, input))
@@ -297,7 +303,7 @@ Covered in [system-architecture.md §4.5](../architecture/system-architecture.md
 ### 5.9 Retry of a failed execution
 
 1. Create a new execution (`mode = RETRY`, `retry_of_id`, same `workflow_version_id` or draft snapshot, same trigger data).
-2. Copy every `SUCCESS` and `SKIPPED` node execution from the original, with outputs, setting `copied_from_id`.
+2. Copy every `SUCCESS` node execution from the original, with outputs, setting `copied_from_id` (`createRetryStates`). `SKIPPED` nodes are not copied: the loop recomputes skips, so nodes skipped only because of the failure now run (ADR-0006).
 3. Every other node starts as `PENDING`. The normal loop then starts from the first node that failed.
 
 This avoids repeating side effects that already succeeded (an email already sent is not sent again).
@@ -367,3 +373,16 @@ HTTP Request uses the SSRF-safe client (R5), a 10 MB response limit, and no auto
 - `workflow-core` ships in-memory adapters (`InMemoryExecutionStore`, `RecordingEventPublisher`, `FakeClock`) so engine tests need no database or Redis.
 - **Fixture workflows** in `packages/workflow-core/test/fixtures/` each define a graph, trigger data, fake node behaviors, and the expected final status of every node plus selected outputs. Required fixtures: linear chain, IF both ways, Switch with default, nested branches joining (single active input), Merge in each mode, skipped branch spreading, `onError` in all three modes, node retry then success, timeout, Delay with resume, cancel mid-run, crash and redelivery after any node (simulated by stopping and re-running the loop), retry of a failed execution.
 - Separate test suites for the validator (every error code), the expression parser and evaluator (including attack strings for R6), and topological ordering.
+
+### 8.1 Implementation notes (Phase 6)
+
+Code: `packages/workflow-core/src/{engine,expressions,ports,testing}`. Adapters for tests are exported from `@flowforge/workflow-core/testing`.
+
+- **Entry point.** `new WorkflowEngine({ store, events, registry, clock, scheduler }).run(executionId, { signal })`. It returns the final status, `WAITING`, or `null` when the execution could not be claimed. The worker passes an `AbortSignal` that fires on a cancel request; a cancel flag in the store is also checked between nodes.
+- **Config.** Expressions are resolved first, then the config is parsed with the node's `configSchema` (defaults applied). Failures are `EXPRESSION_ERROR` and `INVALID_CONFIG`, neither retryable. Other engine error codes: `MULTIPLE_ACTIVE_INPUTS`, `NODE_TYPE_UNAVAILABLE`, `NODE_TIMEOUT`, `NODE_ERROR` (anything thrown that is not a `NodeError`), `EXECUTION_TIMEOUT` (1 h budget) and `INVALID_WORKFLOW` (unknown trigger or a cycle at plan time).
+- **Merge.** The engine gives a node with more than one input handle the map of active inputs, plus `connectedInputs` (handles that have an edge). The modes themselves are the Merge executor's job (Phase 7). The fixtures test the contract with a fake Merge executor.
+- **Variables.** `$vars` is built from `variables` returned in a node's success result (Set Variables), in plan order.
+- **Retry backoff.** `backoffMs × 2^(attempt − 1)` plus up to 20 % jitter.
+- **Recovery.** A node left `RUNNING` by a crash runs again; a retry copies only `SUCCESS` nodes (ADR-0006).
+- **Step limit.** A 1,000-character expression cannot reach 10,000 steps; the limit guards against future functions or larger inputs.
+- **Coverage.** `pnpm --filter @flowforge/workflow-core test:coverage` enforces at least 90 % lines and branches; CI runs it.

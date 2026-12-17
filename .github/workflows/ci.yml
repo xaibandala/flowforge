@@ -73,6 +73,9 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Engine coverage (at least 90 % lines and branches)
+        run: pnpm --filter @flowforge/workflow-core test:coverage
+
       - name: Authentication and workspace integration tests
         run: pnpm test:integration
 

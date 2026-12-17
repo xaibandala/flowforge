@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is complete on `phase-4/visual-builder`, stacked on Phase 3. Phase 5 is complete on `phase-5/validation`, stacked on Phase 4. Next: Phase 6 (execution engine).**
+**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is complete on `phase-4/visual-builder`, stacked on Phase 3. Phase 5 is complete on `phase-5/validation`, stacked on Phase 4. Phase 6 is complete on `phase-6/execution-engine`, stacked on Phase 5. Next: Phase 7 (node registry and executors).**
 
 ## Planning (STEPS 1–9)
 
@@ -19,7 +19,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | 3 Workflow CRUD                     | Done        |
 | 4 Visual workflow builder           | Done        |
 | 5 Workflow validation               | Done        |
-| 6 Execution engine                  | Not started |
+| 6 Execution engine                  | Done        |
 | 7 Node registry and executors       | Not started |
 | 8 Background jobs                   | Not started |
 | 9 Webhook triggers                  | Not started |
@@ -144,9 +144,28 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 - No syntax highlighting for expressions; expression errors appear under the config field instead.
 - No browser tests or screenshots, per the user's request.
 
+## Phase 6 summary
+
+**Built**
+
+- Framework-free engine in `workflow-core`: deterministic planning (trigger subgraph, Kahn order with canvas tie-breaks), the run loop, edge activation and skip spreading, Merge input maps, expression resolution, per-attempt timeouts, retries with exponential backoff and jitter, `onError` fail/continue/route, wait and resume, cancellation (signal and store flag), a 1-hour running budget, execution retry states, and events after every save.
+- Expression evaluator walking the Phase 5 AST: all 27 whitelisted functions, own-property-only access on plain objects and arrays, 10,000-step and 1 MB result limits.
+- Ports (`ExecutionStore`, `EventPublisher`, `NodeRegistry`, `Clock`, `ResumeScheduler`) and in-memory adapters at `@flowforge/workflow-core/testing`.
+- `node-sdk`: `NodeError`, `ExecutionMode` with `RETRY`, `connectedInputs`, `resumeState` and `variables`.
+- [ADR-0006](../architecture/decisions/0006-engine-recovery-rules.md): nodes left `RUNNING` by a crash run again, and retries copy only `SUCCESS` nodes.
+
+**Verified locally**
+
+- 172 `workflow-core` tests: 21 data fixtures covering every case in engine doc §8, crash and redelivery after each node of a chain, wait/resume, cancel (mid-node, between nodes, during backoff), execution retry, and evaluator attack strings.
+- Coverage: 97 % lines and 92 % branches overall; `engine.ts` 100 % lines. A threshold (90 %) runs in CI.
+
+**Deviations**
+
+- Merge modes are left to the Phase 7 executor; the engine supplies the input map and `connectedInputs`. `combineByKey` is not in the node definition yet.
+
 ## Open items
 
-- Phase 3, 4 and 5 branches are pushed but not merged; open PRs in order: `phase-3/workflow-crud` → `main`, then `phase-4/visual-builder`, then `phase-5/validation`.
+- Phase 3 to 6 branches are pushed but not merged; open PRs in order: `phase-3/workflow-crud` → `main`, then `phase-4/visual-builder`, `phase-5/validation`, `phase-6/execution-engine`.
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.
 - Phase 8: extract the infrastructure module duplicated between `api` and `worker` once both use Prisma and BullMQ.
