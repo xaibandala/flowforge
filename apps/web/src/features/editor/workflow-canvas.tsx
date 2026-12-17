@@ -18,7 +18,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { getNodeDefinition, nodeOutputs } from '@flowforge/nodes';
 import { useTheme } from '@/components/theme/theme-provider';
-import { useEditorStore } from './editor-store';
+import { canConnect, useEditorStore } from './editor-store';
 
 type CanvasNode = Node<
   { label: string; nodeType: string; config: Record<string, unknown> },
@@ -138,6 +138,16 @@ function CanvasInner({ readOnly }: { readOnly: boolean }) {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={readOnly ? undefined : onConnect}
+        isValidConnection={(connection) =>
+          !readOnly &&
+          canConnect(
+            useEditorStore.getState().graph,
+            connection.source,
+            connection.sourceHandle ?? 'main',
+            connection.target,
+            connection.targetHandle ?? 'main',
+          )
+        }
         nodesDraggable={!readOnly}
         nodesConnectable={!readOnly}
         deleteKeyCode={readOnly ? null : 'Delete'}

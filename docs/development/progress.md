@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is in progress on `phase-4/visual-builder`, stacked on Phase 3.**
+**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is complete on `phase-4/visual-builder`, stacked on Phase 3. Next: Phase 5 (workflow validation).**
 
 ## Planning (STEPS 1–9)
 
@@ -17,7 +17,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | 1 Project setup and architecture    | Done        |
 | 2 Authentication and workspaces     | Done        |
 | 3 Workflow CRUD                     | Done        |
-| 4 Visual workflow builder           | In progress |
+| 4 Visual workflow builder           | Done        |
 | 5 Workflow validation               | Not started |
 | 6 Execution engine                  | Not started |
 | 7 Node registry and executors       | Not started |
@@ -103,11 +103,29 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 - Graph schema unit tests, 18 MySQL/Redis API integration tests, and 17 web component tests pass.
 - API and web typechecks, lint, and the web production build pass. Browser computer testing was excluded at the user's request.
 
+## Phase 4 summary
+
+**Built**
+
+- Node definitions for all 13 MVP nodes in `@flowforge/nodes`, using the `node-sdk` interfaces.
+- Zustand editor store with a single commit path, 100-step undo/redo, dirty tracking against the saved snapshot, and reference-updating renames.
+- React Flow canvas with category palette, drag-and-drop, minimap, controls, theme support, and connection rules (`canConnect`) applied while dragging and in the store.
+- Config panel generated from each definition's fields and validated with its Zod schema; dagre auto layout; toolbar with save, publish, and disabled Run/Activate.
+- Unsaved-changes guard (in-app navigation and tab close) and revision conflict dialog (reload or overwrite).
+- See [features/editor.md](../features/editor.md).
+
+**Verified locally**
+
+- Editor store, config form (every node), and auto-layout regression tests pass, along with lint, format check, typechecks, and builds.
+
+**Deviations**
+
+- No browser end-to-end test and no screenshots. The user asked for regression tests only (unit and component), no browser testing.
+- Also fixed in this phase: the default rate limit now matches the spec (300/min per user), the throttler runs before the workspace guard, and the login page shows "Email or local username" only in development builds.
+
 ## Open items
 
-- Phase 4: the editor now has a 13-node palette, canvas, config forms, history, auto-layout, save/publish actions, and unsaved/revision conflict dialogs. Complete browser end-to-end save/reopen coverage and editor screenshots before marking the phase done. Full graph validation remains planned for Phase 5.
-- Phase 3 browser end-to-end tests remain a follow-up; the user requested regression tests without computer use. Phase 3 was verified with graph unit tests, API integration tests, web component tests, typechecks, lint, and a production web build.
-
+- Phase 3 and Phase 4 branches are pushed but not merged; open PRs `phase-3/workflow-crud` → `main`, then `phase-4/visual-builder`.
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.
 - Phase 8: extract the infrastructure module duplicated between `api` and `worker` once both use Prisma and BullMQ.

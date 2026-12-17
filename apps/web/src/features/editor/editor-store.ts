@@ -49,6 +49,34 @@ function replaceReferences(value: unknown, oldName: string, newName: string): un
   return value;
 }
 
+/**
+ * Whether an edge may be added. Shared by the store and the canvas, so invalid
+ * connections (into a trigger, duplicates, unknown handles) are refused while dragging.
+ */
+export function canConnect(
+  graph: WorkflowGraph,
+  source: string,
+  sourceHandle: string,
+  target: string,
+  targetHandle: string,
+): boolean {
+  const sourceNode = graph.nodes.find((node) => node.id === source);
+  const targetNode = graph.nodes.find((node) => node.id === target);
+  if (!sourceNode || !targetNode || source === target || graph.edges.length >= 2000) return false;
+  const targetDefinition = getNodeDefinition(targetNode.type);
+  if (!targetDefinition || targetDefinition.category === 'trigger') return false;
+  if (!nodeOutputs(sourceNode.type, sourceNode.config).some((h) => h.id === sourceHandle))
+    return false;
+  if (!targetDefinition.inputs.some((h) => h.id === targetHandle)) return false;
+  return !graph.edges.some(
+    (edge) =>
+      edge.source === source &&
+      edge.sourceHandle === sourceHandle &&
+      edge.target === target &&
+      edge.targetHandle === targetHandle,
+  );
+}
+
 export const createEditorStore = () =>
   create<EditorState>((set, get) => {
     let baseline: Snapshot = { graph: initialGraph, name: '' };
@@ -200,29 +228,7 @@ export const createEditorStore = () =>
       },
       connect(source, sourceHandle, target, targetHandle) {
         const state = get();
-        const sourceNode = state.graph.nodes.find((node) => node.id === source);
-        const targetNode = state.graph.nodes.find((node) => node.id === target);
-        if (!sourceNode || !targetNode || source === target || state.graph.edges.length >= 2000)
-          return false;
-        const targetDefinition = getNodeDefinition(targetNode.type);
-        if (!targetDefinition || targetDefinition.category === 'trigger') return false;
-        if (
-          !nodeOutputs(sourceNode.type, sourceNode.config).some(
-            (handle) => handle.id === sourceHandle,
-          )
-        )
-          return false;
-        if (!targetDefinition.inputs.some((handle) => handle.id === targetHandle)) return false;
-        if (
-          state.graph.edges.some(
-            (edge) =>
-              edge.source === source &&
-              edge.sourceHandle === sourceHandle &&
-              edge.target === target &&
-              edge.targetHandle === targetHandle,
-          )
-        )
-          return false;
+        if (!canConnect(state.graph, source, sourceHandle, target, targetHandle)) return false;
         commit({
           name: state.name,
           graph: {

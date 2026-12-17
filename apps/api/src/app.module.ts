@@ -29,7 +29,7 @@ const VALID_REQUEST_ID = /^[\w-]{1,64}$/;
       inject: [RedisThrottlerStorage],
       useFactory: (storage: RedisThrottlerStorage) => ({
         storage,
-        throttlers: [{ name: 'default', ttl: 60_000, limit: 100 }],
+        throttlers: [{ name: 'default', ttl: 60_000, limit: 300 }],
       }),
     }),
     LoggerModule.forRootAsync({
@@ -56,8 +56,9 @@ const VALID_REQUEST_ID = /^[\w-]{1,64}$/;
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
-    { provide: APP_GUARD, useClass: WorkspaceAccessGuard },
+    // Order matters: authenticate, then rate-limit per user, then check workspace access.
     { provide: APP_GUARD, useClass: UserThrottlerGuard },
+    { provide: APP_GUARD, useClass: WorkspaceAccessGuard },
   ],
 })
 export class AppModule {}

@@ -73,6 +73,8 @@ export function SignInPage({ register = false }: { register?: boolean }) {
     );
   if (session) return <Navigate to={next} replace />;
   const title = register ? 'Create your account' : 'Welcome back';
+  // The `admin` alias from the dev seeder only works against a development API.
+  const allowLocalAdmin = !register && import.meta.env.DEV;
   return (
     <AuthLayout title={title}>
       <ActionForm
@@ -94,9 +96,9 @@ export function SignInPage({ register = false }: { register?: boolean }) {
           <Field label="Name" name="name" autoComplete="name" maxLength={100} required />
         )}
         <Field
-          label={register ? 'Email' : 'Email or local username'}
+          label={allowLocalAdmin ? 'Email or local username' : 'Email'}
           name="email"
-          type={register ? 'email' : 'text'}
+          type={allowLocalAdmin ? 'text' : 'email'}
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
