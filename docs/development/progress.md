@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**All 16 phases are done (2026-12-18). Phases 1 to 15 are merged into `main`; Phase 16 is on `phase-16/portfolio-docs`. Remaining: host the public demo (needs a server, a domain and repository settings; see Open items).**
+**All 16 phases are done and merged into `main` (2026-12-18). Remaining: host the public demo (needs a server, a domain and repository settings; see Open items).**
 
 ## Planning (STEPS 1–9)
 
