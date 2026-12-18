@@ -127,6 +127,30 @@ export class WorkflowsController {
     return { data: await this.workflows.publish(member, id, body, context) };
   }
 
+  /** F9 */
+  @Post(':workflowId/activate')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('workflows.publish')
+  async activate(
+    @CurrentMembership() member: WorkspaceMembership,
+    @Param('workflowId') id: string,
+    @Ctx() context: RequestContext,
+  ) {
+    return { data: await this.workflows.activate(member, id, context) };
+  }
+
+  /** F10 */
+  @Post(':workflowId/deactivate')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('workflows.publish')
+  async deactivate(
+    @CurrentMembership() member: WorkspaceMembership,
+    @Param('workflowId') id: string,
+    @Ctx() context: RequestContext,
+  ) {
+    return { data: await this.workflows.deactivate(member, id, context) };
+  }
+
   @Post(':workflowId/archive')
   @RequirePermission('workflows.publish')
   @HttpCode(HttpStatus.OK)

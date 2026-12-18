@@ -27,6 +27,7 @@ for (const args of [
     '--no-file-parallelism',
     'test/auth-workspaces.integration.test.ts',
     'test/executions.integration.test.ts',
+    'test/webhooks.integration.test.ts',
   ],
   ['--filter', '@flowforge/worker', 'exec', 'vitest', 'run', 'test/executions.integration.test.ts'],
 ]) {

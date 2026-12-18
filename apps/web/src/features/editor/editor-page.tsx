@@ -10,6 +10,7 @@ import { ApiRequestError, api } from '@/lib/api';
 import { autoLayout } from './auto-layout';
 import { ConfigPanel } from './config-panel';
 import { RunPanel } from './run-panel';
+import { WebhookPanel } from './webhook-panel';
 import { useEditorStore } from './editor-store';
 import { WorkflowCanvas } from './workflow-canvas';
 import { IssuesPanel } from './validation/issues-panel';
@@ -87,6 +88,7 @@ export function EditorPage() {
     await Promise.all([
       queries.invalidateQueries({ queryKey: ['workflow', workspace?.id, workflowId] }),
       queries.invalidateQueries({ queryKey: ['workflows', workspace?.id] }),
+      queries.invalidateQueries({ queryKey: ['webhooks', workspace?.id, workflowId] }),
     ]);
   }
   function report(error: unknown) {
@@ -140,6 +142,21 @@ export function EditorPage() {
         body: { expectedRevision: current.draftRevision },
       });
       setNotice('Version published.');
+      await refresh();
+    } catch (error) {
+      report(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+  /** F9/F10: turns the published version's triggers on or off. */
+  async function setActive(active: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setNotice('');
+    try {
+      await api(base + (active ? '/activate' : '/deactivate'), { method: 'POST' });
+      setNotice(active ? 'Workflow activated: its triggers are on.' : 'Workflow deactivated.');
       await refresh();
     } catch (error) {
       report(error);
@@ -247,14 +264,17 @@ export function EditorPage() {
                     Publish
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="min-h-12 rounded border px-3 opacity-50"
-                  disabled
-                  title="Available in Phase 9"
-                >
-                  Activate
-                </button>
+                {canPublish && item.publishedVersion && (
+                  <button
+                    type="button"
+                    className="min-h-12 rounded border px-3 disabled:opacity-50"
+                    disabled={busy}
+                    aria-pressed={item.status === 'ACTIVE'}
+                    onClick={() => void setActive(item.status !== 'ACTIVE')}
+                  >
+                    {item.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                  </button>
+                )}
               </>
             )}
           </header>
@@ -274,6 +294,13 @@ export function EditorPage() {
               canRun={canRun && item.status !== 'ARCHIVED'}
               prepareDraft={prepareDraft}
               onStatuses={setRunStatuses}
+            />
+          )}
+          {workspace && workflowId && item.publishedVersion && (
+            <WebhookPanel
+              workspaceId={workspace.id}
+              workflowId={workflowId}
+              canManage={canPublish}
             />
           )}
           <div className="grid gap-4 xl:grid-cols-[12rem_minmax(0,1fr)_20rem]">

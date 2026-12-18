@@ -96,13 +96,14 @@ model Workspace {
   createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
-  createdBy   User?                 @relation("WorkspaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  members     WorkspaceMember[]
-  invitations WorkspaceInvitation[]
-  auditLogs   AuditLog[]
-  workflows   Workflow[]
-  tags        Tag[]
-  executions  Execution[]
+  createdBy        User?                 @relation("WorkspaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  members          WorkspaceMember[]
+  invitations      WorkspaceInvitation[]
+  auditLogs        AuditLog[]
+  workflows        Workflow[]
+  tags             Tag[]
+  executions       Execution[]
+  webhookEndpoints WebhookEndpoint[]
 
   @@index([createdById])
   @@map("workspaces")
@@ -198,6 +199,7 @@ model Workflow {
   versions         WorkflowVersion[] @relation("WorkflowVersions")
   tags             WorkflowTag[]
   executions       Execution[]
+  webhookEndpoints WebhookEndpoint[]
 
   @@index([workspaceId, status, updatedAt])
   @@index([workspaceId, name])
@@ -378,4 +380,31 @@ model ExecutionLog {
 
   @@index([executionId, id])
   @@map("execution_logs")
+}
+
+// ---------------------------------------------------------------- Triggers
+
+/// One row per Webhook Trigger node of a workflow. The public ID and secret survive republishing.
+model WebhookEndpoint {
+  id                     String   @id @default(uuid(7)) @db.Char(36)
+  /// Random and URL-safe; used in /webhooks/:publicId. Not the UUIDv7, which is partly predictable.
+  publicId               String   @unique @map("public_id") @db.Char(32)
+  workspaceId            String   @map("workspace_id") @db.Char(36)
+  workflowId             String   @map("workflow_id") @db.Char(36)
+  nodeId                 String   @map("node_id") @db.VarChar(64)
+  /// AES-256-GCM (server-common secrets.ts).
+  signingSecretEncrypted String   @map("signing_secret_encrypted") @db.Text
+  requireSignature       Boolean  @default(true) @map("require_signature")
+  /// HTTP method configured on the node.
+  method                 String   @default("POST") @db.VarChar(10)
+  isActive               Boolean  @default(false) @map("is_active")
+  createdAt              DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workflow  Workflow  @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, nodeId])
+  @@index([workspaceId])
+  @@map("webhook_endpoints")
 }

@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is complete on `phase-4/visual-builder`, stacked on Phase 3. Phase 5 is complete on `phase-5/validation`, stacked on Phase 4. Phase 6 is complete on `phase-6/execution-engine`, stacked on Phase 5. Phase 7 is complete on `phase-7/node-executors`, stacked on Phase 6. Phase 8 is complete on `phase-8/background-jobs`, stacked on Phase 7. Next: Phase 9 (webhook triggers).**
+**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is complete on `phase-4/visual-builder`, stacked on Phase 3. Phase 5 is complete on `phase-5/validation`, stacked on Phase 4. Phase 6 is complete on `phase-6/execution-engine`, stacked on Phase 5. Phase 7 is complete on `phase-7/node-executors`, stacked on Phase 6. Phase 8 is complete on `phase-8/background-jobs`, stacked on Phase 7. Phase 9 is complete on `phase-9/webhooks`, stacked on Phase 8. Next: Phase 10 (scheduled workflows).**
 
 ## Planning (STEPS 1–9)
 
@@ -22,7 +22,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | 6 Execution engine                  | Done        |
 | 7 Node registry and executors       | Done        |
 | 8 Background jobs                   | Not started |
-| 9 Webhook triggers                  | Not started |
+| 9 Webhook triggers                  | Done        |
 | 10 Scheduled workflows              | Not started |
 | 11 History and real-time monitoring | Not started |
 | 12 Credentials and integrations     | Not started |
@@ -206,9 +206,29 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 - No e2e test or demo GIF (no browser testing in this project; see agreed working rules).
 - Cancel of a `RUNNING` execution goes through Redis pub/sub plus the flag checked between nodes; the canvas updates by polling until Phase 11 adds sockets.
 
+## Phase 9 summary
+
+**Built**
+
+- Prisma `webhook_endpoints` (migration `webhook_endpoints`), synced on publish, activate (F9), deactivate (F10) and archive. URL and secret survive republishing.
+- Webhook intake (T3) with raw-body middleware, method check, per-endpoint rate limit, 1 MB limit, timestamp and HMAC signature, idempotency through `dedupe_key`, and header stripping; management (T1, T2).
+- `server-common`: AES-256-GCM secret encryption and `ENCRYPTION_KEY` (required in production).
+- Web: Activate/Deactivate in the editor and a Webhooks panel with URL, secret (hidden until shown), copy buttons, rotation, and cURL and Node.js signing examples.
+- [webhooks.md](../features/webhooks.md) with signing instructions (Phase DoD); SSRF and webhook sections in security.md.
+
+**Verified locally**
+
+- 5 integration tests (intake end to end): signed request → 202 and a WEBHOOK execution with `{ body, headers, query }`; bad signature, old timestamp, missing signature, tampered body, oversized body, wrong method, unknown and inactive endpoints; one execution per Idempotency-Key; same URL and secret after republishing; rotation; unsigned form posts.
+- Unit tests: signatures (window edges, rotation lists), header stripping, body parsing, secret encryption (tampering, wrong key), the web panel and both signing examples. The cURL recipe was checked against the server's HMAC with real `openssl`.
+
+**Deviations**
+
+- No e2e test (no browser testing in this project).
+- Webhook bodies may be up to 1 MB as the API spec says, above the 256 KB cap the schema doc gives for manual `trigger_data`.
+
 ## Open items
 
-- Phase 3 to 8 branches are pushed but not merged; open PRs in order: `phase-3/workflow-crud` → `main`, then `phase-4/visual-builder`, `phase-5/validation`, `phase-6/execution-engine`, `phase-7/node-executors`, `phase-8/background-jobs`.
+- Phase 3 to 9 branches are pushed but not merged; open PRs in order: `phase-3/workflow-crud` → `main`, then `phase-4/visual-builder`, `phase-5/validation`, `phase-6/execution-engine`, `phase-7/node-executors`, `phase-8/background-jobs`, `phase-9/webhooks`.
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.
 - Phase 8: extract the infrastructure module duplicated between `api` and `worker` once both use Prisma and BullMQ.

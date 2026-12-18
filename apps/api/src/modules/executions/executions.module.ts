@@ -9,7 +9,7 @@ import { EXECUTIONS_QUEUE, executionsQueueProvider } from './queue.provider.js';
   imports: [AuthModule],
   controllers: [WorkflowRunsController, ExecutionsController],
   providers: [executionsQueueProvider, ExecutionsService],
-  exports: [EXECUTIONS_QUEUE],
+  exports: [EXECUTIONS_QUEUE, ExecutionsService],
 })
 export class ExecutionsModule implements OnApplicationShutdown {
   constructor(@Inject(EXECUTIONS_QUEUE) private readonly queue: Queue) {}

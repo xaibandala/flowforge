@@ -156,7 +156,7 @@ export class ExecutionsService {
   }
 
   /** If the add fails, the row stays QUEUED and reconciliation queues it later (§4.1). */
-  private async enqueue(executionId: string, priority: number): Promise<void> {
+  async enqueue(executionId: string, priority: number): Promise<void> {
     try {
       await this.queue.add(
         'run',

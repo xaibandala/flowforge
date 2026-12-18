@@ -29,6 +29,6 @@ import { UserTokenService } from './user-token.service.js';
       useFactory: (redis: Redis) => new RedisThrottlerStorage(redis),
     },
   ],
-  exports: [AccessTokenService, MailService, AuditService, RedisThrottlerStorage],
+  exports: [AccessTokenService, MailService, AuditService, RedisThrottlerStorage, RateLimiter],
 })
 export class AuthModule {}

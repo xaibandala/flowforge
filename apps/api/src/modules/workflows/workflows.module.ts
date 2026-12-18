@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
+import { WebhooksModule } from '../webhooks/webhooks.module.js';
 import { TagsService } from './tags.service.js';
 import { WorkflowsController, TagsController } from './workflows.controller.js';
 import { WorkflowsService } from './workflows.service.js';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, WebhooksModule],
   controllers: [WorkflowsController, TagsController],
   providers: [WorkflowsService, TagsService],
 })

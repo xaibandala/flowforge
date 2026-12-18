@@ -61,6 +61,15 @@ Workflows choose the URLs that the HTTP Request node calls, so the worker must n
 
 **Not covered yet:** an outbound proxy or egress firewall as a second layer (Phase 15 deployment), and per-workspace request quotas (Phase 13).
 
+## Webhooks and stored secrets (Phase 9, risks R7 and R13)
+
+- Webhook signing secrets are encrypted at rest with AES-256-GCM (`packages/server-common/src/secrets.ts`): random 96-bit IV, authentication tag checked on decrypt, stored as `v1.<iv>.<tag>.<ciphertext>` so the key can be rotated later. The key is `ENCRYPTION_KEY` (32 bytes, base64). Production refuses to start without it; development and tests derive one from the JWT secret.
+- Intake checks, in order: active endpoint, method, per-endpoint rate limit (120/minute), 1 MB body limit enforced while reading, 5-minute timestamp window, HMAC-SHA256 over `timestamp.rawBody` compared in constant time. Credentials and the signature header are removed from the stored trigger data.
+- Unknown, inactive and archived endpoints all answer the same 404, so a URL's existence is not confirmed.
+- Signing secrets are returned only to members with `workflows.publish`; rotation is audited (`webhook.secret_rotated`).
+
+Details and signing examples: [webhooks.md](../features/webhooks.md).
+
 ## Other node inputs
 
 - Transform Data refuses output paths containing `__proto__`, `prototype` or `constructor`, so mappings cannot pollute prototypes.

@@ -213,6 +213,8 @@ Trigger rows are derived from the **published** graph. Publishing upserts them b
 
 Constraints: UQ (workflow_id, node_id). The public ID and secret stay the same across publishes so external senders do not need reconfiguring.
 
+Phase 9 added `method` (VARCHAR(10), the HTTP method configured on the node). Rows are created on the first publish with `is_active` false, and switched on by activation (see [webhooks.md](../features/webhooks.md)).
+
 ### 6.2 `scheduled_triggers`
 
 | Column                 | Type         | Notes                                     |

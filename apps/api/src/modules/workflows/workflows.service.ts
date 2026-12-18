@@ -18,6 +18,7 @@ import { AppException } from '../../common/errors/app-exception.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { WorkspaceMembership } from '../../common/workspaces/workspace-access.guard.js';
 import { AuditService } from '../audit/audit.service.js';
+import { WebhookEndpointsService } from '../webhooks/webhook-endpoints.service.js';
 
 const include = {
   tags: { include: { tag: true } },
@@ -60,6 +61,7 @@ export class WorkflowsService {
   constructor(
     @Inject(PrismaClient) private readonly prisma: PrismaClient,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(WebhookEndpointsService) private readonly webhooks: WebhookEndpointsService,
   ) {}
 
   private async find(workspaceId: string, id: string) {
@@ -364,6 +366,13 @@ export class WorkflowsService {
         data: { publishedVersionId: version.id },
         include,
       });
+      // Endpoints exist from the first publish, so the URL can be shown before activation.
+      await this.webhooks.sync(
+        tx,
+        { id, workspaceId: member.workspaceId },
+        before.draftGraph as unknown as WorkflowGraph,
+        workflow.status === 'ACTIVE',
+      );
       await this.audit.record(
         {
           action: 'workflow.published',
@@ -388,12 +397,86 @@ export class WorkflowsService {
     return result;
   }
 
+  /** F9: turns webhook (and, from Phase 10, schedule) triggers on. Idempotent. */
+  async activate(member: WorkspaceMembership, id: string, context: RequestContext) {
+    const before = await this.find(member.workspaceId, id);
+    if (before.status === 'ARCHIVED')
+      throw new AppException(
+        ErrorCode.WORKFLOW_ARCHIVED,
+        'Restore this workflow before activating it.',
+        HttpStatus.CONFLICT,
+      );
+    if (!before.publishedVersionId)
+      throw new AppException(
+        ErrorCode.NOT_PUBLISHED,
+        'Publish the workflow before activating it.',
+        HttpStatus.CONFLICT,
+      );
+    if (before.status === 'ACTIVE') return this.dto(before, true);
+    const version = await this.prisma.workflowVersion.findUniqueOrThrow({
+      where: { id: before.publishedVersionId },
+      select: { graph: true },
+    });
+    const workflow = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.workflow.update({
+        where: { id },
+        data: { status: 'ACTIVE' },
+        include,
+      });
+      await this.webhooks.sync(
+        tx,
+        { id, workspaceId: member.workspaceId },
+        version.graph as unknown as WorkflowGraph,
+        true,
+      );
+      await this.audit.record(
+        {
+          action: 'workflow.activated',
+          actorUserId: member.userId,
+          workspaceId: member.workspaceId,
+          targetType: 'workflow',
+          targetId: id,
+          context,
+        },
+        tx,
+      );
+      return updated;
+    });
+    return this.dto(workflow, true);
+  }
+
+  /** F10: turns triggers off; running executions continue. Idempotent. */
+  async deactivate(member: WorkspaceMembership, id: string, context: RequestContext) {
+    const before = await this.find(member.workspaceId, id);
+    if (before.status !== 'ACTIVE') return this.dto(before, true);
+    const workflow = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.workflow.update({
+        where: { id },
+        data: { status: 'INACTIVE' },
+        include,
+      });
+      await this.webhooks.sync(tx, { id, workspaceId: member.workspaceId }, null, false);
+      await this.audit.record(
+        {
+          action: 'workflow.deactivated',
+          actorUserId: member.userId,
+          workspaceId: member.workspaceId,
+          targetType: 'workflow',
+          targetId: id,
+          context,
+        },
+        tx,
+      );
+      return updated;
+    });
+    return this.dto(workflow, true);
+  }
+
   async archive(member: WorkspaceMembership, id: string, context: RequestContext) {
     await this.find(member.workspaceId, id);
-    const workflow = await this.prisma.workflow.update({
-      where: { id },
-      data: { status: 'ARCHIVED' },
-      include,
+    const workflow = await this.prisma.$transaction(async (tx) => {
+      await this.webhooks.sync(tx, { id, workspaceId: member.workspaceId }, null, false);
+      return tx.workflow.update({ where: { id }, data: { status: 'ARCHIVED' }, include });
     });
     await this.audit.record({
       action: 'workflow.archived',
