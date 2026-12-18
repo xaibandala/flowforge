@@ -10,6 +10,11 @@ export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_URL: z.url(),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  /**
+   * Behind a reverse proxy on a private network (Caddy in docker-compose.prod.yml): take the
+   * client IP from X-Forwarded-For, so rate limits and audit entries see real clients.
+   */
+  TRUST_PROXY: z.stringbool().default(false),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   DEMO_MODE: z.stringbool().default(false),
   /** DEMO_MODE: hosts the HTTP Request node may call (subdomains included). */
@@ -22,6 +27,12 @@ export const envSchema = z.object({
         .map((host) => host.trim().toLowerCase())
         .filter(Boolean),
     ),
+  /**
+   * DEMO_MODE: the mail sandbox (Mailpit) Send Email always delivers to, so account mail can use
+   * a real provider in SMTP_* while workflow mail never leaves the server. Defaults to SMTP_*.
+   */
+  DEMO_SMTP_HOST: z.string().min(1).optional(),
+  DEMO_SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   /** DEMO_MODE: executions a workspace may start in 24 hours. */
   DEMO_EXECUTIONS_PER_DAY: z.coerce.number().int().min(1).default(200),
   /** Finished executions older than this are deleted (R9). 0 keeps them forever. */

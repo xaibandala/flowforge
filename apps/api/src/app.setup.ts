@@ -7,6 +7,12 @@ import { webhookRawBody } from './modules/webhooks/raw-body.middleware.js';
 
 /** Applies settings shared by the running server and integration tests. */
 export function configureApp(app: INestApplication, env: Env): void {
+  // Only proxies on loopback or private addresses are trusted, never arbitrary clients.
+  if (env.TRUST_PROXY)
+    (app.getHttpAdapter().getInstance() as { set(key: string, value: unknown): void }).set(
+      'trust proxy',
+      'loopback, uniquelocal',
+    );
   app.setGlobalPrefix(API_PREFIX, { exclude: ['health/live', 'health/ready'] });
   // Registered before Nest's body parsers (added on init), so webhook bodies stay raw.
   app.use(`/${API_PREFIX}/webhooks`, webhookRawBody());

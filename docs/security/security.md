@@ -100,7 +100,7 @@ Details and signing examples: [webhooks.md](../features/webhooks.md).
 `DEMO_MODE=true` is for the public demo:
 
 - **HTTP Request** may only call hosts in `DEMO_HTTP_ALLOWLIST` and their subdomains, checked on every redirect hop (`HOST_NOT_ALLOWED`), on top of the SSRF address policy.
-- **Send Email** always delivers to `SMTP_HOST`/`SMTP_PORT` (Mailpit), whatever the credential says, so the demo cannot send real mail.
+- **Send Email** always delivers to the Mailpit sandbox (`DEMO_SMTP_HOST`/`DEMO_SMTP_PORT`, default `SMTP_HOST`/`SMTP_PORT`), whatever the credential says, so workflows in the demo cannot send real mail even when account mail uses a real provider.
 - **Quota:** a workspace may start `DEMO_EXECUTIONS_PER_DAY` executions in 24 hours. Manual runs, test runs, retries and webhooks get 429 `EXECUTION_QUOTA_EXCEEDED`; a schedule occurrence over the quota is skipped.
 
 ## Account lockout and retention (Phase 13)

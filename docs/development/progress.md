@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phases 1 to 13 are merged into `main` (2026-12-18). Phase 14 is complete on `phase-14/automated-testing`. Next: Phase 15 (Docker and deployment).**
+**Phases 1 to 14 are merged into `main` (2026-12-18). Phase 15 is complete on `phase-15/deployment`; the public demo waits for a server and repository settings. Next: Phase 16 (portfolio documentation).**
 
 ## Planning (STEPS 1–9)
 
@@ -28,7 +28,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | 12 Credentials and integrations     | Done        |
 | 13 Security hardening               | Done        |
 | 14 Automated testing                | Done        |
-| 15 Docker and deployment            | Not started |
+| 15 Docker and deployment            | Done        |
 | 16 Portfolio documentation          | Not started |
 
 ## Phase 1 summary
@@ -328,8 +328,28 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 
 - No Playwright suite and no nightly e2e runs: browser testing is excluded in this project. The flows from development.md §11 are covered by component and integration tests instead.
 
+## Phase 15 summary
+
+**Built**
+
+- Multi-stage `Dockerfile` with `api`, `worker`, `migrate` and `web` (Caddy) targets; every container runs as non-root.
+- `docker-compose.prod.yml` (project `flowforge-prod`): migrations before the apps, only Caddy published, Mailpit as the demo mail sandbox, daily MySQL backups.
+- Caddy: automatic HTTPS, HSTS, CSP and other headers, SPA fallback, `/api` and `/socket.io` proxy.
+- Deploy workflow: after CI passes on `main`, build and push the images to GHCR and roll out over SSH; skipped without `DEPLOY_HOST`.
+- `TRUST_PROXY` for real client IPs behind Caddy; `DEMO_SMTP_HOST`/`DEMO_SMTP_PORT` keep workflow mail in Mailpit when account mail uses a real provider.
+- [deployment.md](../deployment/deployment.md): setup, deploys, rollback, backups and restore.
+
+**Verified locally**
+
+- The four images build; the stack starts on `localhost` with migrations applied and every service healthy; HTTPS, HTTP→HTTPS redirect, headers and the API through Caddy work; all processes run as non-root; a backup restores into a fresh database with the same tables, rows and migrations.
+
+**Not done here**
+
+- The public demo over HTTPS and the SSH deploy job need a VPS, a domain and repository secrets (owner action; steps in deployment.md).
+
 ## Open items
 
+- Set up the VPS, domain and the `DEPLOY_*` repository settings, then run the Deploy workflow (Phase 15 acceptance: demo reachable over HTTPS).
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.
 - Phase 8: extract the infrastructure module duplicated between `api` and `worker` once both use Prisma and BullMQ.

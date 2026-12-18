@@ -1,0 +1,94 @@
+name: Deploy
+
+# One run deploys main: after CI passes on main (or by hand), build the four images, push them
+# to GHCR tagged with the commit, then update the server over SSH. Without the DEPLOY_HOST
+# variable the deploy job is skipped, so forks and unconfigured repositories only build.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    name: Build and push images
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      prefix: ${{ steps.meta.outputs.prefix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - id: meta
+        name: Image names
+        run: |
+          echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/flowforge" >> "$GITHUB_OUTPUT"
+          echo "tag=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        env:
+          PREFIX: ${{ steps.meta.outputs.prefix }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          for target in api worker migrate web; do
+            docker buildx build --target "$target" \
+              --cache-from type=gha --cache-to type=gha,mode=max \
+              --tag "$PREFIX-$target:$TAG" --tag "$PREFIX-$target:latest" \
+              --push .
+          done
+
+  deploy:
+    name: Deploy to the server
+    needs: images
+    if: vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: SSH key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Copy compose files and roll out
+        env:
+          TARGET: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+          DIR: ${{ vars.DEPLOY_PATH || '/opt/flowforge' }}
+          TAG: ${{ needs.images.outputs.tag }}
+        run: |
+          ssh "$TARGET" "mkdir -p '$DIR/infrastructure/backup'"
+          scp docker-compose.prod.yml "$TARGET:$DIR/"
+          scp infrastructure/backup/backup.sh "$TARGET:$DIR/infrastructure/backup/"
+          # .env.production stays on the server; only the image tag changes per deploy.
+          ssh "$TARGET" "cd '$DIR' && \
+            sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=$TAG/' .env.production && \
+            docker compose -f docker-compose.prod.yml --env-file .env.production pull && \
+            docker compose -f docker-compose.prod.yml --env-file .env.production up -d --wait --remove-orphans && \
+            docker image prune -f"

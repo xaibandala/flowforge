@@ -37,3 +37,9 @@ packages/database/src/generated/
 
 # Crash dumps from Git Bash
 *.stackdump
+
+# Deploy example (no secrets)
+!.env.production.example
+
+# Local backups from docker-compose.prod.yml
+backups/

@@ -19,4 +19,4 @@ Documentation is the source of truth for FlowForge. Code must match these docume
 | Security               | [security/security.md](security/security.md)                                   |
 | Testing strategy       | [testing/testing-strategy.md](testing/testing-strategy.md)                     |
 | Features               | `features/` (one file per feature, as built)                                   |
-| Deployment             | `deployment/` (Phase 15)                                                       |
+| Deployment             | [deployment/deployment.md](deployment/deployment.md)                           |

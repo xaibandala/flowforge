@@ -47,7 +47,11 @@ export { MAILER } from '../credentials/tokens.js';
         new SmtpMailer({
           allowPrivate: env.CREDENTIAL_SMTP_ALLOW_PRIVATE,
           ...(env.DEMO_MODE
-            ? { sandbox: { host: env.SMTP_HOST, port: env.SMTP_PORT, secure: env.SMTP_SECURE } }
+            ? {
+                sandbox: env.DEMO_SMTP_HOST
+                  ? { host: env.DEMO_SMTP_HOST, port: env.DEMO_SMTP_PORT ?? 1025, secure: false }
+                  : { host: env.SMTP_HOST, port: env.SMTP_PORT, secure: env.SMTP_SECURE },
+              }
             : {}),
         }),
     },
