@@ -1,101 +1,125 @@
 # FlowForge
 
-A visual workflow automation platform, in the spirit of n8n, Zapier and Make. Users build workflows by connecting nodes on a canvas. The backend validates, queues, runs and records them.
+A visual workflow automation platform in the spirit of n8n, Zapier and Make. You connect nodes on a canvas, publish the workflow, and FlowForge runs it from a button, a signed webhook or a cron schedule, in background workers, while you watch each node finish live.
 
-> **Status: MVP complete (Phases 1–11).** Build, validate, publish and run workflows from the editor, webhooks or schedules, and watch them live. Credentials, security hardening, deployment and the final portfolio docs are next. See [progress](docs/development/progress.md).
+> **Status: complete (Phases 1–16).** The public demo needs a server; the deploy pipeline and guide are ready ([deployment.md](docs/deployment/deployment.md)). Progress log: [progress.md](docs/development/progress.md).
 
-## Available now (MVP)
-
-- **Accounts and workspaces**: register, verify, sign in, recover passwords, invite teammates, and manage roles (Owner, Admin, Editor, Viewer). Rotating refresh cookies; workspace access checked on every request; security actions audited.
-- **Workflows**: list, search, tag, duplicate, archive; drafts with optimistic concurrency; immutable published versions with restore.
-- **Visual editor**: React Flow canvas with a node palette, configuration forms, undo/redo, auto-layout, and validation shown on the canvas.
-- **Execution engine and nodes**: DAG execution with branching (IF/Switch), Merge, Delay (pausing runs that resume later), retries, timeouts, cancellation and error handlers; HTTP Request (SSRF-safe), Transform, Set Variables, JSON Parser, Log and more.
-- **Background processing**: BullMQ queues and a separate worker; runs survive restarts through reconciliation.
-- **Triggers**: manual and test runs, signed webhooks (HMAC, replay window, idempotency keys), and cron schedules with time zones that fire once per occurrence across workers.
-- **Real-time monitoring**: node statuses update live on the canvas over Socket.IO; live logs; execution history with filters and cursor pagination; execution details with node input/output, retry and cancel; a dashboard with run statistics and charts.
-
-Screenshots will be added with the portfolio documentation (Phase 16).
+**Demo:** not hosted yet. Locally, `pnpm db:seed` creates a demo account (`demo@flowforge.local` / `flowforge demo 2026`) with three sample workflows.
 
 ## What it does
 
-- **Visual workflow builder**: drag, connect and configure nodes on a React Flow canvas, with undo/redo, auto-layout and live execution visualization.
-- **Triggers**: manual, webhook (signature-verified) and scheduled (cron).
-- **Nodes**: HTTP Request, Send Email, Transform Data, IF/ELSE, Switch, Merge, Delay, Set Variables, JSON Parser, Error Handler and more.
-- **Execution engine**: runs workflows as directed acyclic graphs, with branching, data passing between nodes, retries, timeouts, cancellation, and executions that can pause and resume.
-- **Background processing**: BullMQ queues and separate worker processes, so runs never depend on an HTTP request.
-- **Real-time monitoring**: live node and execution status over Socket.IO, plus full execution history and logs.
-- **Workspaces and teams**: role-based access control (Owner, Admin, Editor, Viewer), invitations and audit logs.
-- **Credentials**: stored encrypted and never exposed in logs or execution results.
-- **Versioning**: drafts, immutable published versions, and restoring earlier versions.
-
-## Tech stack
-
-| Area           | Technologies                                                                                                                     |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend       | React, TypeScript, Vite, React Flow, Tailwind CSS, shadcn/ui, Zustand, TanStack Query, React Hook Form, Zod, Socket.IO, Recharts |
-| Backend        | Node.js, NestJS, TypeScript, Prisma, MySQL, Redis, BullMQ, Socket.IO, JWT with refresh token rotation, Swagger/OpenAPI           |
-| Infrastructure | Docker, Docker Compose, GitHub Actions, pnpm workspaces                                                                          |
-| Testing        | Vitest, Supertest, Playwright                                                                                                    |
+- **Visual editor**: React Flow canvas, node palette, configuration forms, undo/redo, auto-layout, validation shown on the nodes, live node status while a run is going.
+- **Workflows**: drafts with optimistic concurrency, immutable published versions, restore, tags, duplicate, archive.
+- **Triggers**: manual and test runs; webhooks with HMAC signatures, a replay window and idempotency keys; cron schedules with time zones that fire once per occurrence even with several workers.
+- **14 node types**: HTTP Request (SSRF-safe, optional auth credential), Send Email, Transform Data, IF/ELSE, Switch, Merge, Delay, Set Variables, JSON Parser, Log, Error Handler and the three triggers.
+- **Execution engine**: DAG execution with branching and skip propagation, merges, `{{ }}` expressions in a sandboxed language, retries with backoff, timeouts, cancellation, error branches, and runs that pause (Delay) and resume in another worker.
+- **Monitoring**: Socket.IO updates for the canvas, history, details and logs; execution history with filters; node input and output; retry from the failed node; a dashboard with run statistics.
+- **Credentials**: SMTP, HTTP Basic, Bearer and API key header. Encrypted with versioned keys, decrypted only in the worker, never returned by the API, and redacted from stored outputs, logs and events.
+- **Teams**: workspaces, invitations, four roles (Owner, Admin, Editor, Viewer), audit log.
 
 ## Architecture
 
-Modular monolith in a pnpm monorepo:
+A modular monolith in a pnpm monorepo: one API, one worker type, one SPA, and shared packages. MySQL is the source of truth; Redis only carries queues, rate limits and events, and can be rebuilt.
+
+```mermaid
+flowchart LR
+  B[Browser<br/>React SPA] -- REST /api/v1 --> API
+  B <-- Socket.IO --> API
+  H[Webhook caller] -- signed POST --> API
+  subgraph Server
+    API[api<br/>NestJS] -- add job --> R[(Redis<br/>BullMQ)]
+    R -- job --> W[worker<br/>engine + nodes]
+    W -- events --> R
+    R -- Redis adapter --> API
+    API --> DB[(MySQL)]
+    W --> DB
+  end
+  W -- HTTP, SMTP --> X[External services]
+```
+
+How a run flows:
+
+1. A trigger creates an `executions` row (`QUEUED`) and adds a BullMQ job whose ID is the execution ID.
+2. A worker claims the execution in MySQL, loads the published graph version and runs nodes in dependency order. Each node's result is saved before the next one starts.
+3. After each save the worker emits an event; the API's Socket.IO rooms forward it to members of that workspace. Clients apply events in sequence order on top of a REST snapshot.
+4. A Delay saves the run as `WAITING` and schedules a delayed job. A reconciliation job requeues anything Redis lost.
 
 ```
-flowforge/
-├── apps/
-│   ├── web/              # React frontend
-│   ├── api/              # NestJS REST API + Socket.IO gateway
-│   └── worker/           # BullMQ workers that run workflows
-├── packages/
-│   ├── shared-types/     # Zod schemas and types shared by frontend and backend
-│   ├── workflow-core/    # Execution engine, used by the API and the worker
-│   ├── node-sdk/         # Node executor interface and registry
-│   └── config/           # Shared TypeScript, ESLint and other config
-├── infrastructure/
-└── docs/
+apps/
+  web/        React 19, Vite, React Flow, TanStack Query, Zustand, Tailwind + shadcn/ui
+  api/        NestJS 12: REST, auth, Socket.IO gateway, webhook intake
+  worker/     NestJS application context: BullMQ consumers, engine adapters, SSRF-safe HTTP, mailer
+packages/
+  workflow-core/  framework-free engine, validator, expression language (90 % coverage gate)
+  nodes/          node and credential type definitions (shared with the web) and executors
+  node-sdk/       executor contract: context, errors, HTTP client, mailer, credential resolver
+  shared-types/   Zod schemas and DTOs used by web, api and worker
+  database/       Prisma schema, migrations, client
+  server-common/  environment, logger, queues, encryption
 ```
 
-How a run flows: a trigger (manual, webhook or schedule) creates an execution and queues it in Redis. A worker picks it up and runs the nodes in dependency order through the node registry, saving each node's result to MySQL. Progress events go back to the browser through Redis and the API's Socket.IO gateway.
+More: [system architecture](docs/architecture/system-architecture.md), [execution engine](docs/engine/execution-engine.md), [database schema](docs/database/schema.md), [API specification](docs/api/api-specification.md), [all documentation](docs/README.md).
 
-## Security highlights
+## Key decisions
 
-- Argon2 password hashing, short-lived access tokens, rotating refresh tokens in httpOnly cookies
-- Workspace-scoped authorization on every endpoint
-- Encrypted credential storage
-- SSRF protection on the HTTP Request node (blocks private IPs, internal services and cloud metadata endpoints)
-- Safe expression evaluator: no `eval` and no user-written code
-- Rate limiting, secure headers, input validation and audit logging
+| Decision                                                | Why                                                                                                   | Record                                                                                |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Modular monolith, not microservices                     | One developer; clear module boundaries without distributed-system cost                                | [ADR-0001](docs/architecture/decisions/0001-modular-monolith.md)                      |
+| MySQL, not the queue, owns execution state              | BullMQ delivers at least once; conditional claims make duplicates harmless and Redis loss recoverable | [ADR-0002](docs/architecture/decisions/0002-database-is-execution-source-of-truth.md) |
+| Graph stored as versioned JSON                          | Read whole, never queried inside; published versions are immutable                                    | [ADR-0003](docs/architecture/decisions/0003-graph-stored-as-json.md)                  |
+| Engine with no framework dependency                     | Exhaustively unit-tested; the same code validates in the API and runs in the worker                   | [ADR-0004](docs/architecture/decisions/0004-framework-free-engine.md)                 |
+| Own expression parser, no `eval`                        | User input evaluated on the server must never reach JavaScript                                        | [execution-engine.md §5.4](docs/engine/execution-engine.md)                           |
+| Worker publishes events through a Redis emitter         | The worker needs no socket server; the API stays the only endpoint clients talk to                    | [ADR-0007](docs/architecture/decisions/0007-realtime-through-redis-emitter.md)        |
+| Versioned credential encryption, worker-only decryption | Secrets never pass through the API after saving; keys can rotate                                      | [ADR-0008](docs/architecture/decisions/0008-credential-encryption-and-redaction.md)   |
+| No browser end-to-end suite                             | Flows are covered by component and real-infrastructure integration tests instead                      | [ADR-0009](docs/architecture/decisions/0009-no-browser-e2e-tests.md)                  |
 
-## Roadmap
+The engine and security design is written up in the [case study](docs/case-study.md).
 
-1. Project setup and architecture
-2. Authentication and workspace management
-3. Workflow CRUD
-4. Visual workflow builder
-5. Workflow validation
-6. Workflow execution engine
-7. Node registry and node executors
-8. Background jobs with BullMQ
-9. Webhook triggers
-10. Scheduled workflows
-11. Execution history and real-time monitoring
-12. Credentials and integrations
-13. Security hardening
-14. Automated testing
-15. Docker and deployment
-16. Portfolio documentation
+## Security
 
-## Getting started
+Every risk from the requirements analysis (R1–R20) has a mitigation and a test, or a recorded decision: [security.md](docs/security/security.md). Highlights:
 
-Requires Node.js 22, pnpm (via Corepack) and Docker Desktop.
+- Argon2id passwords, 15-minute access tokens kept in memory, rotating refresh cookies with reuse detection, Origin checks, account lockout.
+- Workspace membership checked on every route and socket room; other workspaces' resources answer 404.
+- HTTP Request and SMTP resolve the host, refuse private and metadata addresses, and connect to the checked address; redirects are checked again.
+- Credentials: AES-256-GCM with key versions and a re-encryption command, redaction, and a test that searches MySQL and Redis for a known secret after a run.
+- Webhooks: HMAC with a replay window, per-endpoint rate limits, body limits. `DEMO_MODE` adds a host allowlist, a mail sandbox and daily quotas.
+
+## Testing
+
+Close to 500 automated tests: unit tests for the engine and nodes, React component tests, and API and worker integration tests against real MySQL and Redis. CI gates coverage (engine 90 %, backend 80 %, web 60 %) and runs `pnpm audit` for high and critical findings. See [testing strategy](docs/testing/testing-strategy.md).
+
+## Run it locally
+
+Needs Node.js 22, pnpm through Corepack, and Docker. About 10 minutes, mostly installing.
 
 ```bash
+corepack enable
 pnpm install
 cp .env.example .env
-docker compose up -d --wait
-pnpm db:deploy
-pnpm dev
+docker compose up -d --wait     # MySQL, Redis, Mailpit
+pnpm db:deploy                  # migrations
+pnpm build && pnpm db:seed      # demo account and sample workflows (optional)
+pnpm dev                        # web, api and worker in watch mode
 ```
 
-Open http://localhost:5173. Full guide: [docs/development/setup.md](docs/development/setup.md).
+Open http://localhost:5173 and sign in as `demo@flowforge.local` / `flowforge demo 2026`, or register (verification mail appears in Mailpit at http://localhost:8025). Full guide: [setup.md](docs/development/setup.md).
+
+```bash
+pnpm test                 # unit and component tests
+pnpm test:integration     # API and worker against real MySQL and Redis
+pnpm lint && pnpm typecheck
+```
+
+## Deploy
+
+One VPS with Docker Compose: Caddy (HTTPS), api, worker, MySQL, Redis, a mail sandbox and daily backups, all running as non-root. After CI passes on `main`, the Deploy workflow builds the images, pushes them to GHCR and rolls them out over SSH. See [deployment.md](docs/deployment/deployment.md).
+
+## Tech stack
+
+| Area           | Technologies                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Frontend       | React 19, TypeScript, Vite, React Flow, Tailwind CSS, shadcn/ui, Zustand, TanStack Query, React Hook Form, Zod, Socket.IO client, Recharts |
+| Backend        | Node.js 22, NestJS 12, Prisma 7, MySQL 8.4, Redis 7, BullMQ, Socket.IO, Pino, Argon2, nodemailer                                           |
+| Infrastructure | Docker, Docker Compose, Caddy, GitHub Actions, GHCR, pnpm workspaces                                                                       |
+| Testing        | Vitest, React Testing Library, Supertest                                                                                                   |

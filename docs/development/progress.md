@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phases 1 to 14 are merged into `main` (2026-12-18). Phase 15 is complete on `phase-15/deployment`; the public demo waits for a server and repository settings. Next: Phase 16 (portfolio documentation).**
+**All 16 phases are done (2026-12-18). Phases 1 to 15 are merged into `main`; Phase 16 is on `phase-16/portfolio-docs`. Remaining: host the public demo (needs a server, a domain and repository settings; see Open items).**
 
 ## Planning (STEPS 1–9)
 
@@ -12,24 +12,24 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 
 ## Implementation phases
 
-| Phase                               | Status      |
-| ----------------------------------- | ----------- |
-| 1 Project setup and architecture    | Done        |
-| 2 Authentication and workspaces     | Done        |
-| 3 Workflow CRUD                     | Done        |
-| 4 Visual workflow builder           | Done        |
-| 5 Workflow validation               | Done        |
-| 6 Execution engine                  | Done        |
-| 7 Node registry and executors       | Done        |
-| 8 Background jobs                   | Done        |
-| 9 Webhook triggers                  | Done        |
-| 10 Scheduled workflows              | Done        |
-| 11 History and real-time monitoring | Done        |
-| 12 Credentials and integrations     | Done        |
-| 13 Security hardening               | Done        |
-| 14 Automated testing                | Done        |
-| 15 Docker and deployment            | Done        |
-| 16 Portfolio documentation          | Not started |
+| Phase                               | Status |
+| ----------------------------------- | ------ |
+| 1 Project setup and architecture    | Done   |
+| 2 Authentication and workspaces     | Done   |
+| 3 Workflow CRUD                     | Done   |
+| 4 Visual workflow builder           | Done   |
+| 5 Workflow validation               | Done   |
+| 6 Execution engine                  | Done   |
+| 7 Node registry and executors       | Done   |
+| 8 Background jobs                   | Done   |
+| 9 Webhook triggers                  | Done   |
+| 10 Scheduled workflows              | Done   |
+| 11 History and real-time monitoring | Done   |
+| 12 Credentials and integrations     | Done   |
+| 13 Security hardening               | Done   |
+| 14 Automated testing                | Done   |
+| 15 Docker and deployment            | Done   |
+| 16 Portfolio documentation          | Done   |
 
 ## Phase 1 summary
 
@@ -346,6 +346,20 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 **Not done here**
 
 - The public demo over HTTPS and the SSH deploy job need a VPS, a domain and repository secrets (owner action; steps in deployment.md).
+
+## Phase 16 summary
+
+**Built**
+
+- Final README: what it does, an architecture diagram (Mermaid) and run flow, key decisions with links, security, testing, running locally with the seeded demo account, deploying, tech stack.
+- [Case study](../case-study.md) of the engine and security design.
+- ADRs 0007 (real-time through a Redis emitter), 0008 (credential encryption and redaction), 0009 (no browser e2e suite).
+- Feature pages for [credentials](../features/credentials.md) and [monitoring](../features/monitoring.md); documentation index reviewed, with a reading order and a note on planning-era status lines.
+
+**Deviations**
+
+- No screenshots or GIFs: browser and computer use are excluded in this project (ADR-0009). The README explains the product in text and a diagram instead.
+- No demo link yet: it follows from the Phase 15 owner setup.
 
 ## Open items
 
