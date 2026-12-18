@@ -41,7 +41,7 @@ export const SAFE_HTTP_CLIENT = Symbol('SAFE_HTTP_CLIENT');
     ExecutionProcessor,
     ReconciliationService,
   ],
-  exports: [ExecutionProcessor, ReconciliationService, EXECUTIONS_QUEUE],
+  exports: [ExecutionProcessor, ReconciliationService, EXECUTIONS_QUEUE, WORKER_TIMINGS],
 })
 export class ExecutionsModule implements OnApplicationShutdown {
   constructor(@Inject(EXECUTIONS_QUEUE) private readonly queue: Queue) {}

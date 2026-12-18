@@ -1,10 +1,11 @@
 import { useId, useState } from 'react';
-import { useForm, type Resolver } from 'react-hook-form';
+import { useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { getNodeDefinition } from '@flowforge/nodes';
 import type { ValidationIssue, WorkflowGraph } from '@flowforge/shared-types';
 import { actionClass, controlClass } from '@/components/common/forms';
+import { CronPreview, TIME_ZONES } from './cron-preview';
 
 type GraphNode = WorkflowGraph['nodes'][number];
 
@@ -55,6 +56,7 @@ export function ConfigPanel({
   onDelete: () => void;
 }) {
   const definition = getNodeDefinition(node.type);
+  const isSchedule = definition?.type === 'scheduleTrigger';
   const formId = useId();
   const [name, setName] = useState(node.name);
   const [nameError, setNameError] = useState('');
@@ -73,11 +75,13 @@ export function ConfigPanel({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<Record<string, unknown>>({
     resolver: zodResolver(schema) as unknown as Resolver<Record<string, unknown>>,
     defaultValues: defaults,
   });
+  const scheduleValues = useWatch({ control, name: ['cron', 'timezone'] });
 
   if (!definition)
     return (
@@ -206,6 +210,7 @@ export function ConfigPanel({
                     {...register(field.key, field.kind === 'number' ? { valueAsNumber: true } : {})}
                     aria-invalid={!!error}
                     aria-describedby={field.description ? id + '-hint' : undefined}
+                    list={isSchedule && field.key === 'timezone' ? formId + '-zones' : undefined}
                     className={controlClass}
                   />
                 )}
@@ -217,6 +222,19 @@ export function ConfigPanel({
               </div>
             );
           })}
+          {isSchedule && (
+            <>
+              <datalist id={formId + '-zones'}>
+                {TIME_ZONES.map((zone) => (
+                  <option key={zone} value={zone} />
+                ))}
+              </datalist>
+              <CronPreview
+                cron={String(scheduleValues[0] ?? '')}
+                timezone={String(scheduleValues[1] ?? '')}
+              />
+            </>
+          )}
           <p role="status" className="text-sm">
             {message}
           </p>

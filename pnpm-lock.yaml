@@ -435,6 +435,9 @@ importers:
       '@flowforge/shared-types':
         specifier: workspace:*
         version: link:../shared-types
+      cron-parser:
+        specifier: 5.10.7
+        version: 5.10.7
     devDependencies:
       '@flowforge/config':
         specifier: workspace:*

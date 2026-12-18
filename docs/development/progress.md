@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is complete on `phase-4/visual-builder`, stacked on Phase 3. Phase 5 is complete on `phase-5/validation`, stacked on Phase 4. Phase 6 is complete on `phase-6/execution-engine`, stacked on Phase 5. Phase 7 is complete on `phase-7/node-executors`, stacked on Phase 6. Phase 8 is complete on `phase-8/background-jobs`, stacked on Phase 7. Phase 9 is complete on `phase-9/webhooks`, stacked on Phase 8. Next: Phase 10 (scheduled workflows).**
+**Phases 2 to 9 are merged into `main` (fast-forward, 2026-12-18; `main` at `679870d`). Phase 10 is complete on `phase-10/schedules`, pending merge. Next: Phase 11 (execution history and real-time monitoring).**
 
 ## Planning (STEPS 1–9)
 
@@ -23,7 +23,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | 7 Node registry and executors       | Done        |
 | 8 Background jobs                   | Not started |
 | 9 Webhook triggers                  | Done        |
-| 10 Scheduled workflows              | Not started |
+| 10 Scheduled workflows              | Done        |
 | 11 History and real-time monitoring | Not started |
 | 12 Credentials and integrations     | Not started |
 | 13 Security hardening               | Not started |
@@ -226,9 +226,29 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 - No e2e test (no browser testing in this project).
 - Webhook bodies may be up to 1 MB as the API spec says, above the 256 KB cap the schema doc gives for manual `trigger_data`.
 
+## Phase 10 summary
+
+**Built**
+
+- Prisma `scheduled_triggers` (migration `scheduled_triggers`), synced with webhooks on publish, activate, deactivate and archive; BullMQ job schedulers on the new `triggers` queue, ID = scheduled trigger ID.
+- Worker `ScheduleProcessor`: each occurrence becomes a SCHEDULE execution with `dedupe_key = sch:{triggerId}:{time}`; late occurrences of deactivated workflows are dropped.
+- Schedule reconciliation at worker startup and every minute: restores missing or outdated schedulers and removes orphans.
+- `nextCronRuns` (cron-parser, the library BullMQ uses) and a "next 5 runs" preview with time zone suggestions in the editor.
+- [schedules.md](../features/schedules.md) (Phase DoD).
+
+**Verified locally**
+
+- Worker integration with two worker instances: one scheduler and one pending occurrence after both register; the occurrence runs once to SUCCESS; redelivery on either worker is a duplicate; a scheduler deleted by hand is restored; a cron change is followed; deactivated and orphan schedulers are removed.
+- API integration: publish, activate, republish with a new cron and time zone, deactivate and archive are mirrored into BullMQ; an invalid cron or time zone blocks publish.
+- Unit: preview in UTC, Asia/Manila, and across the New York daylight-saving change; the web preview component.
+
+**Deviations**
+
+- The "fires once per minute with two workers" criterion is tested by promoting the pending occurrence instead of waiting a real minute.
+
 ## Open items
 
-- Phase 3 to 9 branches are pushed but not merged; open PRs in order: `phase-3/workflow-crud` → `main`, then `phase-4/visual-builder`, `phase-5/validation`, `phase-6/execution-engine`, `phase-7/node-executors`, `phase-8/background-jobs`, `phase-9/webhooks`.
+- `phase-10/schedules` is pushed but not merged into `main`.
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.
 - Phase 8: extract the infrastructure module duplicated between `api` and `worker` once both use Prisma and BullMQ.

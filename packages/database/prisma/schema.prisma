@@ -96,14 +96,15 @@ model Workspace {
   createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
-  createdBy        User?                 @relation("WorkspaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  members          WorkspaceMember[]
-  invitations      WorkspaceInvitation[]
-  auditLogs        AuditLog[]
-  workflows        Workflow[]
-  tags             Tag[]
-  executions       Execution[]
-  webhookEndpoints WebhookEndpoint[]
+  createdBy         User?                 @relation("WorkspaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  members           WorkspaceMember[]
+  invitations       WorkspaceInvitation[]
+  auditLogs         AuditLog[]
+  workflows         Workflow[]
+  tags              Tag[]
+  executions        Execution[]
+  webhookEndpoints  WebhookEndpoint[]
+  scheduledTriggers ScheduledTrigger[]
 
   @@index([createdById])
   @@map("workspaces")
@@ -192,14 +193,15 @@ model Workflow {
   createdAt             DateTime       @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt             DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
 
-  workspace        Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdBy        User?             @relation("WorkflowCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  updatedBy        User?             @relation("WorkflowUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
-  publishedVersion WorkflowVersion?  @relation("CurrentPublishedVersion", fields: [publishedVersionId], references: [id], onDelete: SetNull)
-  versions         WorkflowVersion[] @relation("WorkflowVersions")
-  tags             WorkflowTag[]
-  executions       Execution[]
-  webhookEndpoints WebhookEndpoint[]
+  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy         User?              @relation("WorkflowCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy         User?              @relation("WorkflowUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedVersion  WorkflowVersion?   @relation("CurrentPublishedVersion", fields: [publishedVersionId], references: [id], onDelete: SetNull)
+  versions          WorkflowVersion[]  @relation("WorkflowVersions")
+  tags              WorkflowTag[]
+  executions        Execution[]
+  webhookEndpoints  WebhookEndpoint[]
+  scheduledTriggers ScheduledTrigger[]
 
   @@index([workspaceId, status, updatedAt])
   @@index([workspaceId, name])
@@ -407,4 +409,28 @@ model WebhookEndpoint {
   @@unique([workflowId, nodeId])
   @@index([workspaceId])
   @@map("webhook_endpoints")
+}
+
+/// One row per scheduleTrigger node of a published workflow (schema.md 6.2, R12).
+model ScheduledTrigger {
+  /// Also the BullMQ job scheduler ID.
+  id             String    @id @default(uuid(7)) @db.Char(36)
+  workspaceId    String    @map("workspace_id") @db.Char(36)
+  workflowId     String    @map("workflow_id") @db.Char(36)
+  nodeId         String    @map("node_id") @db.VarChar(64)
+  cronExpression String    @map("cron_expression") @db.VarChar(100)
+  /// IANA name, e.g. Asia/Manila.
+  timezone       String    @db.VarChar(64)
+  isActive       Boolean   @default(false) @map("is_active")
+  lastFiredAt    DateTime? @map("last_fired_at") @db.DateTime(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workflow  Workflow  @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, nodeId])
+  @@index([isActive])
+  @@index([workspaceId])
+  @@map("scheduled_triggers")
 }

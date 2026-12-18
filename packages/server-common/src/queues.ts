@@ -6,6 +6,7 @@
 export const QUEUE_NAMES = {
   executions: 'executions',
   maintenance: 'maintenance',
+  triggers: 'triggers',
 } as const;
 
 /** Lower runs first: interactive runs before webhooks before schedules. */
@@ -61,3 +62,40 @@ export const EXECUTION_JOB_OPTIONS = {
   removeOnComplete: { age: 24 * 3600, count: 5_000 },
   removeOnFail: { age: 7 * 24 * 3600, count: 5_000 },
 } as const;
+
+/** Payload of a schedule firing on the `triggers` queue. */
+export interface TriggerJob {
+  scheduledTriggerId: string;
+}
+
+export interface ScheduleSpec {
+  id: string;
+  cronExpression: string;
+  timezone: string;
+}
+
+/**
+ * Arguments for `queue.upsertJobScheduler` (R12): the scheduler ID is the scheduled trigger's
+ * ID, so every API and worker instance writes the same scheduler and none duplicates it.
+ * BullMQ creates one job per occurrence with ID `repeat:{id}:{millis}`, so two workers cannot
+ * both take the same occurrence.
+ */
+export function scheduleJobScheduler(trigger: ScheduleSpec) {
+  return [
+    trigger.id,
+    { pattern: trigger.cronExpression, tz: trigger.timezone },
+    {
+      name: 'schedule',
+      data: { scheduledTriggerId: trigger.id } satisfies TriggerJob,
+      opts: { removeOnComplete: { count: 1_000 }, removeOnFail: { count: 1_000 } },
+    },
+  ] as const;
+}
+
+/**
+ * `executions.dedupe_key` of a scheduled run: one execution per trigger and occurrence, even
+ * when an occurrence is delivered twice (a retried job, a scheduler re-created by reconciliation).
+ */
+export function scheduleDedupeKey(scheduledTriggerId: string, scheduledAt: Date): string {
+  return `sch:${scheduledTriggerId}:${scheduledAt.getTime()}`;
+}

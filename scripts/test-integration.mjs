@@ -28,8 +28,18 @@ for (const args of [
     'test/auth-workspaces.integration.test.ts',
     'test/executions.integration.test.ts',
     'test/webhooks.integration.test.ts',
+    'test/schedules.integration.test.ts',
   ],
-  ['--filter', '@flowforge/worker', 'exec', 'vitest', 'run', 'test/executions.integration.test.ts'],
+  [
+    '--filter',
+    '@flowforge/worker',
+    'exec',
+    'vitest',
+    'run',
+    '--no-file-parallelism',
+    'test/executions.integration.test.ts',
+    'test/schedules.integration.test.ts',
+  ],
 ]) {
   const result = spawnSync(process.execPath, [pnpmEntry, ...args], { stdio: 'inherit', env });
   if (result.error) throw result.error;

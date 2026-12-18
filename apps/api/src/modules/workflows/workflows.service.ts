@@ -18,6 +18,7 @@ import { AppException } from '../../common/errors/app-exception.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { WorkspaceMembership } from '../../common/workspaces/workspace-access.guard.js';
 import { AuditService } from '../audit/audit.service.js';
+import { ScheduledTriggersService } from '../schedules/scheduled-triggers.service.js';
 import { WebhookEndpointsService } from '../webhooks/webhook-endpoints.service.js';
 
 const include = {
@@ -62,7 +63,19 @@ export class WorkflowsService {
     @Inject(PrismaClient) private readonly prisma: PrismaClient,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(WebhookEndpointsService) private readonly webhooks: WebhookEndpointsService,
+    @Inject(ScheduledTriggersService) private readonly schedules: ScheduledTriggersService,
   ) {}
+
+  /** Syncs webhook and schedule rows in the transaction; call `schedules.apply` after it. */
+  private async syncTriggers(
+    tx: Prisma.TransactionClient,
+    workflow: { id: string; workspaceId: string },
+    graph: WorkflowGraph | null,
+    active: boolean,
+  ) {
+    await this.webhooks.sync(tx, workflow, graph, active);
+    await this.schedules.sync(tx, workflow, graph, active);
+  }
 
   private async find(workspaceId: string, id: string) {
     const workflow = await this.prisma.workflow.findFirst({ where: { id, workspaceId }, include });
@@ -367,7 +380,7 @@ export class WorkflowsService {
         include,
       });
       // Endpoints exist from the first publish, so the URL can be shown before activation.
-      await this.webhooks.sync(
+      await this.syncTriggers(
         tx,
         { id, workspaceId: member.workspaceId },
         before.draftGraph as unknown as WorkflowGraph,
@@ -394,10 +407,11 @@ export class WorkflowsService {
         workflow: this.dto(workflow, true),
       };
     });
+    await this.schedules.apply(id);
     return result;
   }
 
-  /** F9: turns webhook (and, from Phase 10, schedule) triggers on. Idempotent. */
+  /** F9: turns webhook and schedule triggers on. Idempotent. */
   async activate(member: WorkspaceMembership, id: string, context: RequestContext) {
     const before = await this.find(member.workspaceId, id);
     if (before.status === 'ARCHIVED')
@@ -423,7 +437,7 @@ export class WorkflowsService {
         data: { status: 'ACTIVE' },
         include,
       });
-      await this.webhooks.sync(
+      await this.syncTriggers(
         tx,
         { id, workspaceId: member.workspaceId },
         version.graph as unknown as WorkflowGraph,
@@ -442,6 +456,7 @@ export class WorkflowsService {
       );
       return updated;
     });
+    await this.schedules.apply(id);
     return this.dto(workflow, true);
   }
 
@@ -455,7 +470,7 @@ export class WorkflowsService {
         data: { status: 'INACTIVE' },
         include,
       });
-      await this.webhooks.sync(tx, { id, workspaceId: member.workspaceId }, null, false);
+      await this.syncTriggers(tx, { id, workspaceId: member.workspaceId }, null, false);
       await this.audit.record(
         {
           action: 'workflow.deactivated',
@@ -469,15 +484,17 @@ export class WorkflowsService {
       );
       return updated;
     });
+    await this.schedules.apply(id);
     return this.dto(workflow, true);
   }
 
   async archive(member: WorkspaceMembership, id: string, context: RequestContext) {
     await this.find(member.workspaceId, id);
     const workflow = await this.prisma.$transaction(async (tx) => {
-      await this.webhooks.sync(tx, { id, workspaceId: member.workspaceId }, null, false);
+      await this.syncTriggers(tx, { id, workspaceId: member.workspaceId }, null, false);
       return tx.workflow.update({ where: { id }, data: { status: 'ARCHIVED' }, include });
     });
+    await this.schedules.apply(id);
     await this.audit.record({
       action: 'workflow.archived',
       actorUserId: member.userId,

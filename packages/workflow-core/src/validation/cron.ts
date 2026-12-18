@@ -1,3 +1,5 @@
+import { CronExpressionParser } from 'cron-parser';
+
 const FIELDS = [
   { name: 'minute', min: 0, max: 59 },
   { name: 'hour', min: 0, max: 23 },
@@ -49,5 +51,29 @@ export function isValidTimeZone(timeZone: string): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * The next `count` run times of a schedule, for the editor's preview. Uses cron-parser, the
+ * library BullMQ schedules with, so the preview matches what will actually run (time zones and
+ * daylight-saving changes included). Returns [] for an invalid expression or time zone, and
+ * fewer than `count` dates when the expression rarely or never matches (e.g. 30 February).
+ */
+export function nextCronRuns(
+  expression: string,
+  timeZone: string,
+  count = 5,
+  from: Date = new Date(),
+): Date[] {
+  if (cronError(expression) || !isValidTimeZone(timeZone)) return [];
+  try {
+    const schedule = CronExpressionParser.parse(expression, { currentDate: from, tz: timeZone });
+    const runs: Date[] = [];
+    while (runs.length < count && schedule.hasNext()) runs.push(schedule.next().toDate());
+    return runs;
+  } catch {
+    // cron-parser gives up when no date matches within its search limit.
+    return [];
   }
 }

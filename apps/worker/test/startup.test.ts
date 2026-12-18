@@ -6,6 +6,8 @@ import { ExecutionProcessor } from '../src/executions/execution.processor.js';
 import { EXECUTIONS_QUEUE } from '../src/executions/queue.provider.js';
 import { ReconciliationService } from '../src/executions/reconciliation.service.js';
 import { ENV } from '../src/infrastructure.module.js';
+import { TRIGGERS_QUEUE } from '../src/schedules/queue.provider.js';
+import { ScheduleProcessor } from '../src/schedules/schedule.processor.js';
 import { StartupService, WorkerStartupError } from '../src/startup.service.js';
 import { WorkerModule } from '../src/worker.module.js';
 
@@ -30,6 +32,10 @@ async function createContext(ping: () => Promise<string>) {
     .overrideProvider(ReconciliationService)
     .useValue({})
     .overrideProvider(EXECUTIONS_QUEUE)
+    .useValue({ close: async () => undefined })
+    .overrideProvider(ScheduleProcessor)
+    .useValue({})
+    .overrideProvider(TRIGGERS_QUEUE)
     .useValue({ close: async () => undefined })
     .compile();
   return moduleRef;

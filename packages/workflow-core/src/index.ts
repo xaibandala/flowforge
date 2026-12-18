@@ -21,7 +21,7 @@ export {
   WorkflowEngine,
 } from './engine/engine.js';
 export { type ExecutionPlan, PlanError, planExecution } from './engine/planner.js';
-export { cronError, isValidTimeZone } from './validation/cron.js';
+export { cronError, isValidTimeZone, nextCronRuns } from './validation/cron.js';
 export {
   nodeOutputHandles,
   type NodeTypeRegistry,

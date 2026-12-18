@@ -231,6 +231,8 @@ Phase 9 added `method` (VARCHAR(10), the HTTP method configured on the node). Ro
 
 Constraints: UQ (workflow_id, node_id); IX (is_active) for reconciliation (R12).
 
+Phase 10 added IX (workspace_id). Scheduled executions use `dedupe_key = sch:{scheduled_trigger_id}:{occurrence ms}`, so an occurrence delivered twice creates one execution (see [schedules.md](../features/schedules.md)).
+
 ---
 
 ## 7. Credentials
