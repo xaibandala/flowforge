@@ -26,6 +26,8 @@ export const IF_OPERATORS = [
   'isNotEmpty',
 ] as const;
 export const MAX_DELAY_MS = 30 * 24 * 60 * 60 * 1000;
+export const MAX_EMAIL_RECIPIENTS = 50;
+export * from './credentials.js';
 
 export const builtInNodeTypes: readonly NodeDefinition[] = [
   {
@@ -106,6 +108,14 @@ export const builtInNodeTypes: readonly NodeDefinition[] = [
       body: '',
       responseType: 'json',
     },
+    credentialSlots: [
+      {
+        name: 'auth',
+        label: 'Authentication',
+        types: ['httpBasic', 'httpBearer', 'httpHeader'],
+        required: false,
+      },
+    ],
     fields: [
       {
         key: 'method',
@@ -125,6 +135,46 @@ export const builtInNodeTypes: readonly NodeDefinition[] = [
           { value: 'json', label: 'JSON' },
           { value: 'text', label: 'Text' },
         ],
+      },
+    ],
+  },
+  {
+    type: 'sendEmail',
+    typeVersion: 1,
+    category: 'action',
+    displayName: 'Send Email',
+    description: 'Send an email through an SMTP credential.',
+    icon: 'mail',
+    inputs: [main],
+    outputs: [main],
+    configSchema: z.object({
+      to: expressionValue,
+      cc: expressionValue.optional(),
+      bcc: expressionValue.optional(),
+      replyTo: expressionValue.optional(),
+      subject: expressionValue,
+      text: expressionValue.optional(),
+      html: expressionValue.optional(),
+    }),
+    defaultConfig: { to: '', cc: '', bcc: '', replyTo: '', subject: '', text: '', html: '' },
+    credentialSlots: [{ name: 'smtp', label: 'SMTP server', types: ['smtp'], required: true }],
+    fields: [
+      {
+        key: 'to',
+        label: 'To',
+        kind: 'text',
+        description: 'Comma-separated addresses, or an expression giving a list.',
+      },
+      { key: 'cc', label: 'Cc', kind: 'text' },
+      { key: 'bcc', label: 'Bcc', kind: 'text' },
+      { key: 'replyTo', label: 'Reply-To', kind: 'text' },
+      { key: 'subject', label: 'Subject', kind: 'text' },
+      { key: 'text', label: 'Text body', kind: 'textarea' },
+      {
+        key: 'html',
+        label: 'HTML body',
+        kind: 'textarea',
+        description: 'Optional. Sent as the HTML part; mail clients sanitize it.',
       },
     ],
   },

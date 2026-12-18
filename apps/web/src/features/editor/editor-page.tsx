@@ -9,6 +9,7 @@ import type { Workflow } from '@/features/workflows/types';
 import { ApiRequestError, api } from '@/lib/api';
 import { autoLayout } from './auto-layout';
 import { ConfigPanel } from './config-panel';
+import { CredentialPicker } from './credential-picker';
 import { RunPanel } from './run-panel';
 import { WebhookPanel } from './webhook-panel';
 import { useEditorStore } from './editor-store';
@@ -343,14 +344,25 @@ export function EditorPage() {
               runStatuses={runStatuses}
             />
             {selected && !readOnly ? (
-              <ConfigPanel
-                key={`${selected.id}:${selected.name}:${JSON.stringify(selected.config)}`}
-                node={selected}
-                issues={issuesFor(validation.issues, { nodeId: selected.id })}
-                onRename={(value) => useEditorStore.getState().renameNode(selected.id, value)}
-                onConfig={(value) => useEditorStore.getState().updateConfig(selected.id, value)}
-                onDelete={() => useEditorStore.getState().deleteNode(selected.id)}
-              />
+              <div className="space-y-4">
+                <ConfigPanel
+                  key={`${selected.id}:${selected.name}:${JSON.stringify(selected.config)}`}
+                  node={selected}
+                  issues={issuesFor(validation.issues, { nodeId: selected.id })}
+                  onRename={(value) => useEditorStore.getState().renameNode(selected.id, value)}
+                  onConfig={(value) => useEditorStore.getState().updateConfig(selected.id, value)}
+                  onDelete={() => useEditorStore.getState().deleteNode(selected.id)}
+                />
+                {workspace && (
+                  <CredentialPicker
+                    workspaceId={workspace.id}
+                    node={selected}
+                    onChange={(slot, credentialId) =>
+                      useEditorStore.getState().setCredential(selected.id, slot, credentialId)
+                    }
+                  />
+                )}
+              </div>
             ) : (
               <aside className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
                 {selected ? `Selected: ${selected.name}` : 'Select a node to configure it.'}

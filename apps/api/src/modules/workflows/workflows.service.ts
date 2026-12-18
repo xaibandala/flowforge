@@ -18,6 +18,7 @@ import { AppException } from '../../common/errors/app-exception.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { WorkspaceMembership } from '../../common/workspaces/workspace-access.guard.js';
 import { AuditService } from '../audit/audit.service.js';
+import { CredentialsService } from '../credentials/credentials.service.js';
 import { ScheduledTriggersService } from '../schedules/scheduled-triggers.service.js';
 import { WebhookEndpointsService } from '../webhooks/webhook-endpoints.service.js';
 
@@ -43,8 +44,12 @@ const nodeRegistry: NodeTypeRegistry = { get: getNodeDefinition };
  * Runs the shared validator (execution-engine.md §4). Errors reject the request with
  * 422 WORKFLOW_INVALID and `details.issues`; warnings are returned for `meta.warnings`.
  */
-export function checkGraph(graph: unknown, mode: 'save' | 'publish'): ValidationIssue[] {
-  const result = validateWorkflowGraph(graph, nodeRegistry, { mode });
+export function checkGraph(
+  graph: unknown,
+  mode: 'save' | 'publish',
+  credentialTypes?: ReadonlyMap<string, string>,
+): ValidationIssue[] {
+  const result = validateWorkflowGraph(graph, nodeRegistry, { mode, credentialTypes });
   if (!result.valid)
     throw new AppException(
       ErrorCode.WORKFLOW_INVALID,
@@ -64,6 +69,7 @@ export class WorkflowsService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(WebhookEndpointsService) private readonly webhooks: WebhookEndpointsService,
     @Inject(ScheduledTriggersService) private readonly schedules: ScheduledTriggersService,
+    @Inject(CredentialsService) private readonly credentials: CredentialsService,
   ) {}
 
   /** Syncs webhook and schedule rows in the transaction; call `schedules.apply` after it. */
@@ -340,7 +346,8 @@ export class WorkflowsService {
         'The draft matches the published version.',
         HttpStatus.CONFLICT,
       );
-    checkGraph(before.draftGraph, 'publish');
+    // Bound credentials must exist in this workspace and fit their slots.
+    checkGraph(before.draftGraph, 'publish', await this.credentials.typesOf(member.workspaceId));
     const result = await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.workflow.updateMany({
         where: {

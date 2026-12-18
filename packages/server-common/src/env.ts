@@ -19,6 +19,12 @@ export const envSchema = z.object({
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   /** 32 bytes, base64. Encrypts stored secrets (R7). Required in production; see secrets.ts. */
   ENCRYPTION_KEY: z.string().optional(),
+  // Empty in .env means unset.
+  ENCRYPTION_KEY_VERSION: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.coerce.number().int().min(1).max(32_767).optional(),
+  ),
+  ENCRYPTION_PREVIOUS_KEYS: z.string().optional(),
 
   SMTP_HOST: z.string().min(1).default('localhost'),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
@@ -26,6 +32,11 @@ export const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().min(3).default('FlowForge <no-reply@flowforge.local>'),
+  /**
+   * Lets SMTP credentials point at private or loopback hosts (a local Mailpit). Off by default:
+   * otherwise a credential could reach internal services (SSRF, R5).
+   */
+  CREDENTIAL_SMTP_ALLOW_PRIVATE: z.stringbool().default(false),
 
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
   /** BullMQ key prefix. Tests use their own so a running dev worker never takes their jobs. */

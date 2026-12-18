@@ -7,6 +7,7 @@ export const QUEUE_NAMES = {
   executions: 'executions',
   maintenance: 'maintenance',
   triggers: 'triggers',
+  credentialTests: 'credential-tests',
 } as const;
 
 /** Lower runs first: interactive runs before webhooks before schedules. */
@@ -104,3 +105,17 @@ export function scheduleJobScheduler(trigger: ScheduleSpec) {
 export function scheduleDedupeKey(scheduledTriggerId: string, scheduledAt: Date): string {
   return `sch:${scheduledTriggerId}:${scheduledAt.getTime()}`;
 }
+
+/** C6: the worker checks a credential (SMTP connect and sign-in). Short-lived, never retried. */
+export interface CredentialTestJob {
+  credentialId: string;
+  workspaceId: string;
+}
+
+export interface CredentialTestResult {
+  ok: boolean;
+  message: string;
+}
+
+/** The API waits this long for the worker's answer. */
+export const CREDENTIAL_TEST_TIMEOUT_MS = 10_000;

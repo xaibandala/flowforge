@@ -2,6 +2,7 @@ import type { PrismaClient } from '@flowforge/database';
 import { type ExecutionJob, resumeJobId } from '@flowforge/server-common';
 import { executionRoom, type ServerToClientEvents, workspaceRoom } from '@flowforge/shared-types';
 import type { Emitter } from '@socket.io/redis-emitter';
+import { SecretRedactor } from '../credentials/redactor.js';
 import type { Clock, EngineEvent, EventPublisher, ResumeScheduler } from '@flowforge/workflow-core';
 import type { Queue } from 'bullmq';
 
@@ -37,9 +38,11 @@ export class WorkerEventPublisher implements EventPublisher {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly emitter: Emitter<ServerToClientEvents>,
+    private readonly redactor: SecretRedactor = new SecretRedactor(),
   ) {}
 
-  async publish(event: EngineEvent): Promise<void> {
+  async publish(unsafe: EngineEvent): Promise<void> {
+    const event = this.redactor.redact(unsafe.executionId, unsafe);
     if (event.type === 'execution:log') await this.saveLog(event);
     const room = executionRoom(event.executionId);
     try {
@@ -49,6 +52,8 @@ export class WorkerEventPublisher implements EventPublisher {
           this.logCounts.delete(event.executionId);
           this.owners.delete(event.executionId);
         }
+        // Finished or waiting: the run resolves its credentials again if it resumes.
+        if (event.finishedAt || event.status === 'WAITING') this.redactor.clear(event.executionId);
         this.emitter.to([room, workspaceRoom(owner.workspaceId)]).emit('execution:updated', {
           ...owner,
           executionId: event.executionId,

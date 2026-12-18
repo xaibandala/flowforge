@@ -5,11 +5,13 @@ import type { NodeDefinition, NodeExecutor } from '@flowforge/node-sdk';
 import { builtInNodeTypes, getNodeDefinition } from '../definitions/index.js';
 import { errorHandler, jsonParser, logMessage, setVariables, transformData } from './data.js';
 import { httpRequest } from './http-request.js';
+import { sendEmail } from './send-email.js';
 import { delay, ifElse, merge, switchNode } from './logic.js';
 import { manualTrigger, scheduleTrigger, webhookTrigger } from './triggers.js';
 
 export { evaluateCondition } from './logic.js';
-export { HTTP_MAX_RESPONSE_BYTES } from './http-request.js';
+export { authHeaders, HTTP_MAX_RESPONSE_BYTES } from './http-request.js';
+export { addressList } from './send-email.js';
 export { SENSITIVE_HEADERS } from './triggers.js';
 
 export const builtInExecutors: readonly NodeExecutor[] = [
@@ -17,6 +19,7 @@ export const builtInExecutors: readonly NodeExecutor[] = [
   webhookTrigger,
   scheduleTrigger,
   httpRequest,
+  sendEmail,
   logMessage,
   transformData,
   ifElse,

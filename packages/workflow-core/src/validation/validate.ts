@@ -209,14 +209,14 @@ export function validateWorkflowGraph(
       const type = credentialId ? options.credentialTypes?.get(credentialId) : undefined;
       if (!credentialId) {
         if (slot.required)
-          report(ValidationCode.INVALID_CREDENTIAL, `Choose a credential for "${slot.name}".`, {
+          report(ValidationCode.INVALID_CREDENTIAL, `Choose a credential for "${slot.label}".`, {
             nodeId: node.id,
             path: `credentials.${slot.name}`,
           });
-      } else if (options.credentialTypes && type !== slot.type)
+      } else if (options.credentialTypes && !slot.types.includes(type ?? ''))
         report(
           ValidationCode.INVALID_CREDENTIAL,
-          `The credential for "${slot.name}" is missing or is not a ${slot.type} credential.`,
+          `The credential for "${slot.label}" is missing or is not a ${slot.types.join(' or ')} credential.`,
           { nodeId: node.id, path: `credentials.${slot.name}` },
         );
     }

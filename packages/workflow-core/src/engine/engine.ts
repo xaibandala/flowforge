@@ -1,6 +1,7 @@
 import {
   type CredentialResolver,
   type LogLevel,
+  type Mailer,
   NodeError,
   type SafeHttpClient,
 } from '@flowforge/node-sdk';
@@ -44,17 +45,33 @@ export interface EngineDependencies {
   random?: () => number;
   /** SSRF-safe HTTP client given to nodes (the worker's adapter). */
   http?: SafeHttpClient;
-  /** Builds a resolver for a node's credential bindings (slot → credential ID). Phase 12. */
-  credentials?: (bindings: Record<string, string>) => CredentialResolver;
+  /**
+   * Builds a resolver for a node's credential bindings (slot → credential ID). The worker's
+   * resolver checks the credential belongs to the execution's workspace and registers its
+   * values for redaction (R7).
+   */
+  credentials?: (bindings: Record<string, string>, executionId: string) => CredentialResolver;
+  /** Mail transport for Send Email. */
+  mailer?: Mailer;
 }
 
 const unavailableHttp: SafeHttpClient = {
   request: () =>
     Promise.reject(new NodeError('HTTP_UNAVAILABLE', 'HTTP requests are not available here.')),
 };
-const unavailableCredentials: CredentialResolver = {
-  get: () =>
-    Promise.reject(new NodeError('CREDENTIALS_UNAVAILABLE', 'Credentials are not available here.')),
+/** Without a credential store: empty slots resolve to null, bound ones fail. */
+const unavailableCredentials = (bindings: Record<string, string>): CredentialResolver => ({
+  get: (slot) =>
+    bindings[slot]
+      ? Promise.reject(
+          new NodeError('CREDENTIALS_UNAVAILABLE', 'Credentials are not available here.'),
+        )
+      : Promise.resolve(null),
+});
+
+const unavailableMailer: Mailer = {
+  send: () =>
+    Promise.reject(new NodeError('MAIL_UNAVAILABLE', 'Sending email is not available here.')),
 };
 
 const FINISHED = new Set<NodeStatus>(['SUCCESS', 'FAILED', 'SKIPPED', 'CANCELLED']);
@@ -369,7 +386,10 @@ class ExecutionRun {
               mode: this.execution.mode,
             },
             http: this.deps.http ?? unavailableHttp,
-            credentials: this.deps.credentials?.(node.credentials) ?? unavailableCredentials,
+            credentials:
+              this.deps.credentials?.(node.credentials, this.id) ??
+              unavailableCredentials(node.credentials),
+            mailer: this.deps.mailer ?? unavailableMailer,
             connectedInputs: [
               ...new Set(
                 this.plan.edges

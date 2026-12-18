@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from '@flowforge/database';
+import { SecretRedactor } from '../credentials/redactor.js';
 import type { ExecutionMode } from '@flowforge/node-sdk';
 import { type WorkflowGraph } from '@flowforge/shared-types';
 import type {
@@ -45,7 +46,11 @@ export class PrismaExecutionStore implements ExecutionStore {
   /** Node types of executions this worker has claimed, for creating node rows. */
   private readonly nodeTypes = new Map<string, Map<string, string>>();
 
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    /** Removes credential values from everything stored (R7). */
+    private readonly redactor: SecretRedactor = new SecretRedactor(),
+  ) {}
 
   async claimExecution(
     executionId: string,
@@ -129,7 +134,8 @@ export class PrismaExecutionStore implements ExecutionStore {
     return claimed.count === 1;
   }
 
-  async saveNode(executionId: string, state: NodeState): Promise<void> {
+  async saveNode(executionId: string, unsafe: NodeState): Promise<void> {
+    const state = this.redactor.redact(executionId, unsafe);
     const { output, truncated } = storedOutput(state.output);
     const { startedAt, finishedAt } = state;
     await this.prisma.nodeExecution.update({
@@ -151,7 +157,8 @@ export class PrismaExecutionStore implements ExecutionStore {
     });
   }
 
-  async updateExecution(executionId: string, update: ExecutionUpdate): Promise<void> {
+  async updateExecution(executionId: string, unsafe: ExecutionUpdate): Promise<void> {
+    const update = { ...unsafe, error: this.redactor.redact(executionId, unsafe.error) };
     const { finishedAt } = update;
     // The engine sends startedAt only when the run starts; the final update needs it for the duration.
     const startedAt =

@@ -3,8 +3,9 @@ import { type Prisma, PrismaClient } from '@flowforge/database';
 import {
   decryptSecret,
   type Env,
-  encryptionKey,
   encryptSecret,
+  type Keyring,
+  keyring,
   randomToken,
 } from '@flowforge/server-common';
 import { API_PREFIX, ErrorCode, type WorkflowGraph } from '@flowforge/shared-types';
@@ -34,14 +35,14 @@ const newSecret = () => `whsec_${randomToken(24)}`;
  */
 @Injectable()
 export class WebhookEndpointsService {
-  private readonly key: Buffer;
+  private readonly key: Keyring;
 
   constructor(
     @Inject(PrismaClient) private readonly prisma: PrismaClient,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(ENV) private readonly env: Env,
   ) {
-    this.key = encryptionKey(env);
+    this.key = keyring(env);
   }
 
   /**

@@ -8,6 +8,7 @@ import { ReconciliationService } from '../src/executions/reconciliation.service.
 import { ENV } from '../src/infrastructure.module.js';
 import { TRIGGERS_QUEUE } from '../src/schedules/queue.provider.js';
 import { ScheduleProcessor } from '../src/schedules/schedule.processor.js';
+import { CredentialTestProcessor } from '../src/credentials/credential-test.processor.js';
 import { StartupService, WorkerStartupError } from '../src/startup.service.js';
 import { WorkerModule } from '../src/worker.module.js';
 
@@ -34,6 +35,8 @@ async function createContext(ping: () => Promise<string>) {
     .overrideProvider(EXECUTIONS_QUEUE)
     .useValue({ close: async () => undefined })
     .overrideProvider(ScheduleProcessor)
+    .useValue({})
+    .overrideProvider(CredentialTestProcessor)
     .useValue({})
     .overrideProvider(TRIGGERS_QUEUE)
     .useValue({ close: async () => undefined })

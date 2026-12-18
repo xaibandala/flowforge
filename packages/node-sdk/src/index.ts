@@ -34,7 +34,15 @@ export interface NodeDefinition {
   defaultConfig: Record<string, unknown>;
   fields: readonly ConfigField[];
   outputSchema?: z.ZodType;
-  credentialSlots?: readonly { name: string; type: string; required: boolean }[];
+  credentialSlots?: readonly CredentialSlot[];
+}
+
+/** A credential a node can use; any of `types` fits (e.g. HTTP Basic or Bearer). */
+export interface CredentialSlot {
+  name: string;
+  label: string;
+  types: readonly string[];
+  required: boolean;
 }
 
 export type ExecutionMode = 'MANUAL' | 'TEST' | 'WEBHOOK' | 'SCHEDULE' | 'RETRY';
@@ -58,6 +66,8 @@ export interface NodeContext<TConfig = unknown> {
   http: SafeHttpClient;
   /** Decrypts the credentials bound to this node's slots on demand (Phase 12, R7). */
   credentials: CredentialResolver;
+  /** Mail transport (Send Email). */
+  mailer: Mailer;
   /** Input handles that have an edge, active or not (Merge `requireAll`). */
   connectedInputs: readonly string[];
   /** Set when a waiting node is resumed. */
@@ -94,7 +104,29 @@ export interface SafeHttpClient {
 }
 
 export interface CredentialResolver {
-  get(slot: string): Promise<Record<string, string>>;
+  /**
+   * Decrypted fields of the credential bound to `slot`, or null when the slot is empty.
+   * Throws a NodeError when the credential is missing or of the wrong type.
+   */
+  get(slot: string): Promise<{ type: string; data: Record<string, string> } | null>;
+}
+
+/** Sends mail with an SMTP credential (Send Email node). The worker's adapter uses nodemailer. */
+export interface Mailer {
+  send(
+    smtp: Record<string, string>,
+    message: {
+      from: string;
+      to: string[];
+      cc?: string[];
+      bcc?: string[];
+      replyTo?: string;
+      subject: string;
+      text?: string;
+      html?: string;
+    },
+    signal: AbortSignal,
+  ): Promise<{ messageId: string; accepted: string[]; rejected: string[] }>;
 }
 
 export type NodeResult =

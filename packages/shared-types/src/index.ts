@@ -9,3 +9,4 @@ export * from './workflows.js';
 export * from './validation.js';
 export * from './executions.js';
 export * from './realtime.js';
+export * from './credentials.js';

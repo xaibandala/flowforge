@@ -26,7 +26,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, to: '/' },
   { label: 'Workflows', icon: Workflow, to: '/workflows' },
   { label: 'Executions', icon: Activity, to: '/executions' },
-  { label: 'Credentials', icon: KeyRound, phase: 12 },
+  { label: 'Credentials', icon: KeyRound, to: '/credentials' },
   { label: 'Settings', icon: Settings, to: '/settings' },
 ];
 

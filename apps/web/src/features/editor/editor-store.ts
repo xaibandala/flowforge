@@ -26,6 +26,7 @@ export interface EditorState {
   moveNode: (id: string, position: { x: number; y: number }) => void;
   setPositions: (positions: Record<string, { x: number; y: number }>) => void;
   updateConfig: (id: string, config: Record<string, unknown>) => void;
+  setCredential: (id: string, slot: string, credentialId: string | null) => void;
   connect: (source: string, sourceHandle: string, target: string, targetHandle: string) => boolean;
   deleteNode: (id: string) => void;
   deleteEdge: (id: string) => void;
@@ -236,6 +237,23 @@ export const createEditorStore = () =>
             nodes: state.graph.nodes.map((node) => (node.id === id ? { ...node, config } : node)),
             edges: state.graph.edges.filter(
               (edge) => edge.source !== id || validOutputs.has(edge.sourceHandle),
+            ),
+          },
+        });
+      },
+      setCredential(id, slot, credentialId) {
+        const state = get();
+        const current = state.graph.nodes.find((node) => node.id === id);
+        if (!current || (current.credentials?.[slot] ?? null) === credentialId) return;
+        const credentials = { ...current.credentials };
+        if (credentialId) credentials[slot] = credentialId;
+        else delete credentials[slot];
+        commit({
+          name: state.name,
+          graph: {
+            ...state.graph,
+            nodes: state.graph.nodes.map((node) =>
+              node.id === id ? { ...node, credentials } : node,
             ),
           },
         });

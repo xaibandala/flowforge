@@ -25,7 +25,8 @@ async function run(
     log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     execution: { id: 'e1', workflowId: 'w1', mode: 'MANUAL' },
     http: { request: () => Promise.reject(new Error('no http in this test')) },
-    credentials: { get: () => Promise.reject(new Error('no credentials')) },
+    credentials: { get: async () => null },
+    mailer: { send: () => Promise.reject(new Error('no mailer in this test')) },
     connectedInputs: [],
     ...context,
   });
@@ -342,5 +343,99 @@ describe('data nodes', () => {
       ok: false,
     });
     expect(log.info).toHaveBeenCalledWith('Handled error UNKNOWN: no message');
+  });
+});
+
+describe('credentials in nodes', () => {
+  const bound = (type: string, data: Record<string, string>) => ({
+    get: async (slot: string) => (slot === 'auth' || slot === 'smtp' ? { type, data } : null),
+  });
+
+  it('adds the bound credential to HTTP requests, replacing headers of the same name', async () => {
+    const seen: Record<string, string>[] = [];
+    const http = {
+      request: async (request: { headers?: Record<string, string> }) => {
+        seen.push(request.headers ?? {});
+        return { status: 200, url: 'https://api.example.com/x', headers: {}, body: '{}' };
+      },
+    };
+    const base = {
+      method: 'GET',
+      url: 'https://api.example.com/x',
+      headers: { Authorization: 'mine', Accept: 'json' },
+      query: {},
+      body: '',
+      responseType: 'json',
+    };
+    await run('httpRequest', base, { http, credentials: bound('httpBearer', { token: 't0k' }) });
+    await run('httpRequest', base, {
+      http,
+      credentials: bound('httpBasic', { username: 'ada', password: 'pw' }),
+    });
+    await run('httpRequest', base, {
+      http,
+      credentials: bound('httpHeader', { headerName: 'X-API-Key', value: 'k' }),
+    });
+    expect(seen[0]).toEqual({ authorization: 'Bearer t0k', accept: 'json' });
+    expect(seen[1]!['authorization']).toBe('Basic ' + btoa('ada:pw'));
+    expect(seen[2]).toMatchObject({ authorization: 'mine', 'x-api-key': 'k' });
+    await expect(
+      run('httpRequest', base, { http, credentials: bound('smtp', { host: 'h' }) }),
+    ).rejects.toMatchObject({ code: 'INVALID_CREDENTIAL' });
+  });
+
+  it('sends email through the mailer with the SMTP credential', async () => {
+    const send = vi.fn(async () => ({
+      messageId: '<m1>',
+      accepted: ['a@x.com', 'b@y.org'],
+      rejected: [],
+    }));
+    const smtp = bound('smtp', {
+      host: 'smtp.example.com',
+      port: '587',
+      fromAddress: 'bot@example.com',
+    });
+    const result = await run(
+      'sendEmail',
+      { to: 'a@x.com, b@y.org', cc: ['c@z.net'], subject: 'Hi\r\nBcc: evil@x.com', text: 'Body' },
+      { credentials: smtp, mailer: { send } },
+    );
+    expect(output(result)).toEqual({
+      messageId: '<m1>',
+      accepted: ['a@x.com', 'b@y.org'],
+      rejected: [],
+    });
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ host: 'smtp.example.com' }),
+      {
+        from: 'bot@example.com',
+        to: ['a@x.com', 'b@y.org'],
+        cc: ['c@z.net'],
+        subject: 'Hi Bcc: evil@x.com',
+        text: 'Body',
+      },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('refuses bad recipients and empty messages before connecting', async () => {
+    const send = vi.fn();
+    const smtp = bound('smtp', { fromAddress: 'bot@example.com' });
+    const attempt = (config: Record<string, unknown>) =>
+      run(
+        'sendEmail',
+        { to: 'a@x.com', subject: 's', text: 't', ...config },
+        { credentials: smtp, mailer: { send } },
+      );
+    await expect(attempt({ to: '' })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(attempt({ to: 'a@x.com>, <b@y.com' })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    });
+    await expect(
+      attempt({ to: Array.from({ length: 51 }, (_, i) => `u${i}@x.com`) }),
+    ).rejects.toThrow('at most 50');
+    await expect(attempt({ subject: '  ' })).rejects.toThrow('subject');
+    await expect(attempt({ text: '' })).rejects.toThrow('body');
+    expect(send).not.toHaveBeenCalled();
   });
 });

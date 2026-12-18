@@ -172,7 +172,7 @@ describe('validateWorkflowGraph', () => {
     const slack: NodeDefinition = {
       ...getNodeDefinition('logMessage')!,
       type: 'slack',
-      credentialSlots: [{ name: 'auth', type: 'slackApi', required: true }],
+      credentialSlots: [{ name: 'auth', label: 'auth', types: ['slackApi'], required: true }],
     };
     const withSlack: NodeTypeRegistry = {
       get: (type) => (type === 'slack' ? slack : getNodeDefinition(type)),

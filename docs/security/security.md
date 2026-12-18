@@ -63,12 +63,32 @@ Workflows choose the URLs that the HTTP Request node calls, so the worker must n
 
 ## Webhooks and stored secrets (Phase 9, risks R7 and R13)
 
-- Webhook signing secrets are encrypted at rest with AES-256-GCM (`packages/server-common/src/secrets.ts`): random 96-bit IV, authentication tag checked on decrypt, stored as `v1.<iv>.<tag>.<ciphertext>` so the key can be rotated later. The key is `ENCRYPTION_KEY` (32 bytes, base64). Production refuses to start without it; development and tests derive one from the JWT secret.
+- Webhook signing secrets are encrypted at rest with AES-256-GCM (`packages/server-common/src/secrets.ts`): random 96-bit IV, authentication tag checked on decrypt, stored as `v<version>.<iv>.<tag>.<ciphertext>` so the key can be rotated (see "Rotating the encryption key" below). The key is `ENCRYPTION_KEY` (32 bytes, base64). Production refuses to start without it; development and tests derive one from the JWT secret.
 - Intake checks, in order: active endpoint, method, per-endpoint rate limit (120/minute), 1 MB body limit enforced while reading, 5-minute timestamp window, HMAC-SHA256 over `timestamp.rawBody` compared in constant time. Credentials and the signature header are removed from the stored trigger data.
 - Unknown, inactive and archived endpoints all answer the same 404, so a URL's existence is not confirmed.
 - Signing secrets are returned only to members with `workflows.publish`; rotation is audited (`webhook.secret_rotated`).
 
 Details and signing examples: [webhooks.md](../features/webhooks.md).
+
+## Credentials (Phase 12, risk R7)
+
+**Storage.** Credential fields are validated by their type (`packages/nodes/src/definitions/credentials.ts`), serialized to JSON and encrypted with AES-256-GCM before they reach Prisma. Ciphertext, IV, tag and key version are stored in separate columns; a new IV is drawn for every write. Audit entries record field names, never values.
+
+**Never returned.** No endpoint returns a stored value. C3 returns `fields: [{ name, isSet }]` and the workflows that use the credential; the edit form sends only the fields the user typed, so untouched values stay as stored. Validation errors carry field paths and messages, not the input.
+
+**Use in runs.** Only the worker decrypts, and only for credentials of the execution's own workspace (`CREDENTIAL_NOT_FOUND` otherwise). On publish, every bound credential must exist in the workspace and match the slot's types.
+
+**Redaction.** When a node resolves a credential, the worker registers every secret field, its URL-encoded and JSON-escaped forms, and for HTTP Basic the base64 `user:password`. `SecretRedactor` (`apps/worker/src/credentials/redactor.ts`) then replaces those strings with `[REDACTED]` in node output, variables and errors, execution errors, log rows and every Socket.IO event, before anything is stored or sent. Values shorter than 4 characters are not redacted, because replacing them would mangle ordinary text.
+
+**SMTP.** The mailer resolves the host itself and refuses private and loopback addresses unless `CREDENTIAL_SMTP_ALLOW_PRIVATE=true` (set in `.env.example` for the local Mailpit; keep it false in production). TLS still verifies the original host name. Errors are mapped to fixed messages, so server replies that quote the login are not shown. C6 runs the SMTP check in the worker through the `credential-tests` queue and returns only `{ ok, message }`; HTTP credential types are reported as not testable.
+
+### Rotating the encryption key
+
+1. Move the current key to `ENCRYPTION_PREVIOUS_KEYS` as `<version>:<base64 key>` (comma-separated for several).
+2. Set the new `ENCRYPTION_KEY` and raise `ENCRYPTION_KEY_VERSION`.
+3. Restart the API and the worker. New writes use the new key; old rows still decrypt with the previous one.
+4. Run `pnpm build` then `pnpm reencrypt`. It rewrites credentials and webhook signing secrets that are not on the current version, one row at a time and only if the row did not change meanwhile, so it can run while the app is up and can be repeated.
+5. Once it reports nothing left to do, remove the old key from `ENCRYPTION_PREVIOUS_KEYS`.
 
 ## Other node inputs
 
@@ -77,4 +97,4 @@ Details and signing examples: [webhooks.md](../features/webhooks.md).
 
 ## Later phases
 
-Safe expressions are described in [execution-engine.md](../engine/execution-engine.md) §4. Credential encryption/redaction, demo quotas and retention are tracked in the roadmap for their corresponding implementation phases.
+Safe expressions are described in [execution-engine.md](../engine/execution-engine.md) §4. Demo quotas and retention are tracked in the roadmap for their corresponding implementation phases.

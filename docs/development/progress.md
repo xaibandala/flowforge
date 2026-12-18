@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phases 2 to 9 are merged into `main` (2026-12-18). Phase 10 is complete on `phase-10/schedules`; Phase 11 (MVP, milestone M4) is complete on `phase-11/monitoring`, stacked on Phase 10. Next: Phase 12 (credentials and integrations).**
+**Phases 1 to 11 (MVP, milestone M4) are merged into `main` (2026-12-18). Phase 12 is complete on `phase-12/credentials`. Next: Phase 13 (security hardening).**
 
 ## Planning (STEPS 1–9)
 
@@ -21,11 +21,11 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | 5 Workflow validation               | Done        |
 | 6 Execution engine                  | Done        |
 | 7 Node registry and executors       | Done        |
-| 8 Background jobs                   | Not started |
+| 8 Background jobs                   | Done        |
 | 9 Webhook triggers                  | Done        |
 | 10 Scheduled workflows              | Done        |
 | 11 History and real-time monitoring | Done        |
-| 12 Credentials and integrations     | Not started |
+| 12 Credentials and integrations     | Done        |
 | 13 Security hardening               | Not started |
 | 14 Automated testing                | Not started |
 | 15 Docker and deployment            | Not started |
@@ -266,9 +266,31 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 - No e2e tests and no screenshots (no browser testing in this project); README notes that screenshots come with Phase 16.
 - The 1,000+ execution criterion is covered by cursor pagination over the `(workspace_id, created_at)` index rather than a browser run.
 
+## Phase 12 summary
+
+**Built**
+
+- Keyring with key versions (`ENCRYPTION_KEY_VERSION`, `ENCRYPTION_PREVIOUS_KEYS`); webhook secrets moved onto it.
+- `credentials` table; credential types SMTP, HTTP Basic, Bearer and API key header; slots accept a list of types.
+- API: C1–C6 (secret values never returned, 409 `CREDENTIAL_IN_USE` with the workflows, SMTP test through the worker), N1 `/node-types`, N2 `/credential-types`, publish checks bound credentials. Audit actions `credential.created|updated|deleted`.
+- Worker: credential resolver scoped to the execution's workspace, `lastUsedAt`, secret redaction in everything stored or emitted, nodemailer `Mailer` with SMTP SSRF checks, credential test processor.
+- Nodes: HTTP Request uses an optional auth credential; new Send Email node (recipient and header-injection checks, 50 recipients max).
+- `pnpm reencrypt` for key rotation.
+- Web: Credentials page (list, add, edit without showing stored values, delete with the blocking workflows, test), Integrations section, credential picker per slot in the editor; the Credentials nav item is enabled.
+
+**Verified locally**
+
+- Integration, API: CRUD responses and audit rows never contain the secret; validation, unknown type and name conflicts; 409 on delete in use; publish refused for a credential of the wrong type; N1/N2.
+- Integration, worker (leak test): a run sends a bearer token to a server that echoes it back, and an SMTP run whose server quotes the password; the known values are then searched for in the execution, node executions, logs and every Redis key of the run and not found. A credential of another workspace fails with `CREDENTIAL_NOT_FOUND`. Key rotation re-encrypts credentials and webhook secrets, is idempotent, and leaves them readable with the new key alone.
+- Unit: keyring and formats, redactor, credential forms, executors, edit-form body.
+
+**Deviations**
+
+- The Integrations page is a section of the Credentials page and reads the shared definitions; N1/N2 serve the same data for API clients.
+- Application logs never receive credential values (nothing logs them); the leak test covers stored and queued data.
+
 ## Open items
 
-- `phase-10/schedules` and `phase-11/monitoring` are pushed but not merged; merge them into `main` in that order.
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.
 - Phase 8: extract the infrastructure module duplicated between `api` and `worker` once both use Prisma and BullMQ.

@@ -19,7 +19,7 @@ interface HttpRequestConfig {
  */
 export const httpRequest: NodeExecutor<HttpRequestConfig> = {
   type: 'httpRequest',
-  async execute({ config, http, signal }) {
+  async execute({ config, http, signal, credentials }) {
     let url: URL;
     try {
       url = new URL(config.url);
@@ -42,6 +42,7 @@ export const httpRequest: NodeExecutor<HttpRequestConfig> = {
     }
     if (config.method === 'GET' && config.body !== undefined && config.body !== '')
       throw invalidInput('A GET request cannot have a body.');
+    Object.assign(headers, authHeaders(await credentials.get('auth')));
 
     const response = await http.request({
       method: config.method,
@@ -79,3 +80,29 @@ export const httpRequest: NodeExecutor<HttpRequestConfig> = {
     };
   },
 };
+
+/** Headers from the bound credential; they replace headers of the same name in the config. */
+export function authHeaders(
+  credential: { type: string; data: Record<string, string> } | null,
+): Record<string, string> {
+  if (!credential) return {};
+  const { type, data } = credential;
+  if (type === 'httpBasic')
+    return {
+      authorization: `Basic ${base64(`${data['username']}:${data['password']}`)}`,
+    };
+  if (type === 'httpBearer') return { authorization: `Bearer ${data['token']}` };
+  if (type === 'httpHeader')
+    return { [String(data['headerName']).toLowerCase()]: String(data['value']) };
+  throw new NodeError(
+    'INVALID_CREDENTIAL',
+    `A ${type} credential cannot authenticate HTTP requests.`,
+  );
+}
+
+/** UTF-8 → base64 without Node's Buffer (this package also builds for the browser). */
+function base64(text: string): string {
+  let binary = '';
+  for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}

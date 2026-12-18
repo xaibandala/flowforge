@@ -30,6 +30,7 @@ for (const args of [
     'test/webhooks.integration.test.ts',
     'test/schedules.integration.test.ts',
     'test/realtime.integration.test.ts',
+    'test/credentials.integration.test.ts',
   ],
   [
     '--filter',
@@ -40,6 +41,7 @@ for (const args of [
     '--no-file-parallelism',
     'test/executions.integration.test.ts',
     'test/schedules.integration.test.ts',
+    'test/credentials.integration.test.ts',
   ],
 ]) {
   const result = spawnSync(process.execPath, [pnpmEntry, ...args], { stdio: 'inherit', env });
