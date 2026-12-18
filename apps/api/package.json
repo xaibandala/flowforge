@@ -8,6 +8,7 @@
     "build": "nest build",
     "dev": "nest start --watch",
     "start": "node dist/main.js",
+    "seed": "node dist/seed.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "seed:dev": "node scripts/seed-dev-admin.mjs"
@@ -52,6 +53,7 @@
     "@types/node": "^22.20.8",
     "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "socket.io-client": "4.8.4",
     "supertest": "^7.3.2",
     "unplugin-swc": "^2.0.0",

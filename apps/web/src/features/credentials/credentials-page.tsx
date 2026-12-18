@@ -146,6 +146,7 @@ export function CredentialsPage() {
                         )}
                         <button
                           type="button"
+                          aria-label={`Edit ${item.name}`}
                           className="min-h-10 rounded-md border px-3"
                           disabled={!!busy}
                           onClick={() =>
@@ -158,10 +159,11 @@ export function CredentialsPage() {
                             })
                           }
                         >
-                          Edit<span className="sr-only"> {item.name}</span>
+                          Edit
                         </button>
                         <button
                           type="button"
+                          aria-label={`Delete ${item.name}`}
                           className="min-h-10 rounded-md border border-destructive px-3 text-destructive"
                           disabled={!!busy}
                           onClick={() => {
@@ -182,7 +184,7 @@ export function CredentialsPage() {
                             });
                           }}
                         >
-                          Delete<span className="sr-only"> {item.name}</span>
+                          Delete
                         </button>
                       </div>
                     </td>

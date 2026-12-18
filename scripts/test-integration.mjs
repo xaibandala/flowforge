@@ -13,6 +13,9 @@ const env = {
   RUN_INTEGRATION: '1',
   DATABASE_URL: databaseUrl.toString(),
 };
+// --coverage: run every api and worker test (unit and integration) with the 80 % line gate.
+const coverage = process.argv.includes('--coverage');
+const suite = (files) => (coverage ? ['--coverage'] : files);
 const pnpmEntry = process.env.npm_execpath;
 if (!pnpmEntry) throw new Error('Run this script through pnpm test:integration.');
 for (const args of [
@@ -25,12 +28,14 @@ for (const args of [
     'run',
     // Suites share one database; run them one after another.
     '--no-file-parallelism',
-    'test/auth-workspaces.integration.test.ts',
-    'test/executions.integration.test.ts',
-    'test/webhooks.integration.test.ts',
-    'test/schedules.integration.test.ts',
-    'test/realtime.integration.test.ts',
-    'test/credentials.integration.test.ts',
+    ...suite([
+      'test/auth-workspaces.integration.test.ts',
+      'test/executions.integration.test.ts',
+      'test/webhooks.integration.test.ts',
+      'test/schedules.integration.test.ts',
+      'test/realtime.integration.test.ts',
+      'test/credentials.integration.test.ts',
+    ]),
   ],
   [
     '--filter',
@@ -39,10 +44,12 @@ for (const args of [
     'vitest',
     'run',
     '--no-file-parallelism',
-    'test/executions.integration.test.ts',
-    'test/schedules.integration.test.ts',
-    'test/credentials.integration.test.ts',
-    'test/maintenance.integration.test.ts',
+    ...suite([
+      'test/executions.integration.test.ts',
+      'test/schedules.integration.test.ts',
+      'test/credentials.integration.test.ts',
+      'test/maintenance.integration.test.ts',
+    ]),
   ],
 ]) {
   const result = spawnSync(process.execPath, [pnpmEntry, ...args], { stdio: 'inherit', env });

@@ -36,7 +36,7 @@ Then open http://localhost:5173 and create an account. Open Mailpit to follow th
 
 For a local demo account, run `corepack pnpm --filter @flowforge/api seed:dev` after migrations. Sign in with `admin` / `admin`. The command is repeatable and runs only in development against a local database; it resets that demo account's password each time.
 
-The Phase 2 migration creates the identity, workspace and audit tables. Seed data is planned for Phase 3.
+For a demo account with sample workflows, run `pnpm build` and then `pnpm db:seed` (see [testing-strategy.md](../testing/testing-strategy.md#seed-data)).
 
 ---
 

@@ -1,6 +1,6 @@
 # Testing Strategy
 
-Started in Phase 1; completed in Phase 14. Runner: Vitest everywhere ([ADR-0005](../architecture/decisions/0005-esm-and-vitest.md)), Supertest for HTTP, Playwright is planned for browser end-to-end tests. Phase 2 was verified with automated regression tests; interactive browser/computer checks were excluded at the user's request.
+Started in Phase 1; completed in Phase 14. Runner: Vitest everywhere ([ADR-0005](../architecture/decisions/0005-esm-and-vitest.md)), Supertest for HTTP, Socket.IO clients for real-time. Browser end-to-end tests (Playwright) are not part of this project: the repository owner excluded browser and computer testing, so user flows are covered by component tests in jsdom and by API and worker integration tests against real MySQL and Redis.
 
 ## Levels
 
@@ -9,7 +9,31 @@ Started in Phase 1; completed in Phase 14. Runner: Vitest everywhere ([ADR-0005]
 | Unit        | `packages/*/test`, `apps/*/src/**/*.spec.ts` | No                             | Pure logic: schemas, engine, validator, expression language, filters                           |
 | Component   | `apps/web/src/**/*.test.tsx`                 | No                             | React components with React Testing Library in jsdom                                           |
 | Integration | `apps/api/test`, `apps/worker/test`          | Phase 1: no; from Phase 2: yes | NestJS modules wired together, HTTP via Supertest, real MySQL and Redis once features use them |
-| End-to-end  | `e2e/` (planned)                             | Yes                            | Full user flows in a browser against web, api and worker                                       |
+
+## What each level covers
+
+- **Unit** (`workflow-core`, `nodes`, `server-common`, `shared-types`, `*.spec.ts`): the engine's readiness, skip, merge, error and resume rules with golden fixtures; the validator; the expression language with attack strings; every node executor's success, invalid input and failure paths; encryption formats and key rotation; schemas and the permission matrix; the sample workflows (each must pass publish validation).
+- **Component** (`apps/web`): each page that changes data (workflows, credentials, settings, executions, editor panels) against a mocked API: what is sent, what is shown, error messages, and what a role may not do. Live views use a fake socket.
+- **Integration, API** (`apps/api/test`): every endpoint through HTTP with real MySQL and Redis: auth and token reuse, CSRF origin checks, account lockout, workspace isolation (404 to outsiders), roles, workflows and publishing, executions, webhooks (signatures, limits, idempotency), schedules mirrored into BullMQ, real-time rooms, credentials (secrets never returned).
+- **Integration, worker** (`apps/worker/test`): runs from the queue to the database: node results, retries, waits and reconciliation, cancel, schedules across two workers, the credential leak test, key rotation, retention and quotas.
+
+## Coverage gates (CI)
+
+| Scope                                                    | Gate                    | Command                                                |
+| -------------------------------------------------------- | ----------------------- | ------------------------------------------------------ |
+| Engine (`workflow-core`)                                 | 90 % lines and branches | `pnpm --filter @flowforge/workflow-core test:coverage` |
+| Backend (`api`, `worker`), unit and integration together | 80 % lines              | `pnpm test:integration --coverage`                     |
+| Web                                                      | 60 % lines              | `pnpm --filter @flowforge/web test:coverage`           |
+
+At the end of Phase 14: engine above 90 %, API 91 %, worker 87 %, web 62 % lines. Process entry points (`main.ts`, the seed and re-encryption scripts) are excluded; the startup and module tests cover their wiring.
+
+## Flaky tests
+
+Integration suites share one test database and run one file at a time (`--no-file-parallelism`); each test creates its own users and workspaces and removes them, and each run uses its own BullMQ prefix (`fftest:<id>`). Tests wait on conditions with deadlines instead of fixed sleeps.
+
+## Seed data
+
+`pnpm build` then `pnpm db:seed` creates a verified demo account (`SEED_EMAIL`, default `demo@flowforge.local`; `SEED_PASSWORD`, default `flowforge demo 2026`) with three sample drafts: a manual GitHub check with a branch, an order webhook, and an hourly schedule. It only adds what is missing and is refused in production unless `DEMO_MODE=true`. The samples call only hosts on the default demo allowlist.
 
 ## Conventions
 

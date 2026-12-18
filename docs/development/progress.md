@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phases 1 to 12 are merged into `main` (2026-12-18). Phase 13 is complete on `phase-13/security-hardening`. Next: Phase 14 (automated testing).**
+**Phases 1 to 13 are merged into `main` (2026-12-18). Phase 14 is complete on `phase-14/automated-testing`. Next: Phase 15 (Docker and deployment).**
 
 ## Planning (STEPS 1–9)
 
@@ -27,7 +27,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | 11 History and real-time monitoring | Done        |
 | 12 Credentials and integrations     | Done        |
 | 13 Security hardening               | Done        |
-| 14 Automated testing                | Not started |
+| 14 Automated testing                | Done        |
 | 15 Docker and deployment            | Not started |
 | 16 Portfolio documentation          | Not started |
 
@@ -310,6 +310,23 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 - The security regression suite reuses the existing tests (non-member 404 on every workspace route, SSRF, expression attack strings, refresh reuse, CSRF origin) rather than a separate suite; the risk table names them.
 - The optional HTTP idempotency header (R2) is not built; documented as accepted.
 - Two moderate audit findings remain in a build tool (`@swc/cli`), accepted.
+
+## Phase 14 summary
+
+**Built**
+
+- Coverage gates in CI: engine 90 % (existing), backend 80 % lines over unit and integration tests together (`pnpm test:integration --coverage`), web 60 % lines.
+- Component tests for the Credentials, Workflows and Settings pages.
+- `pnpm db:seed`: a demo account with three sample workflows, each checked by a publish-validation test.
+- [testing-strategy.md](../testing/testing-strategy.md) describes what each level covers, the gates, flaky-test measures and seed data.
+
+**Verified locally**
+
+- Coverage: API 91 %, worker 87 %, web 62 % lines; engine gate passes. Seed runs and a second run adds nothing.
+
+**Deviations**
+
+- No Playwright suite and no nightly e2e runs: browser testing is excluded in this project. The flows from development.md §11 are covered by component and integration tests instead.
 
 ## Open items
 

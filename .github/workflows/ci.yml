@@ -79,8 +79,11 @@ jobs:
       - name: Engine coverage (at least 90 % lines and branches)
         run: pnpm --filter @flowforge/workflow-core test:coverage
 
-      - name: Integration tests (MySQL and Redis)
-        run: pnpm test:integration
+      - name: Web coverage (at least 60 % lines)
+        run: pnpm --filter @flowforge/web test:coverage
+
+      - name: Integration tests with backend coverage (at least 80 % lines)
+        run: pnpm test:integration --coverage
 
       - name: Build apps
         run: pnpm -r --filter "./apps/**" build

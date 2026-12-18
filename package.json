@@ -21,6 +21,7 @@
     "db:migrate": "pnpm --filter @flowforge/database migrate",
     "db:deploy": "pnpm --filter @flowforge/database deploy:migrations",
     "db:studio": "pnpm --filter @flowforge/database studio",
+    "db:seed": "pnpm --filter @flowforge/api seed",
     "test:integration": "node scripts/test-integration.mjs",
     "reencrypt": "pnpm --filter @flowforge/worker reencrypt"
   },
