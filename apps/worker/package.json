@@ -14,10 +14,13 @@
   "dependencies": {
     "@flowforge/database": "workspace:*",
     "@flowforge/node-sdk": "workspace:*",
+    "@flowforge/nodes": "workspace:*",
     "@flowforge/server-common": "workspace:*",
     "@flowforge/shared-types": "workspace:*",
+    "@flowforge/workflow-core": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
+    "bullmq": "^6.7.15",
     "ioredis": "^6.1.1",
     "nestjs-pino": "^5.3.2",
     "pino": "^10.4.0",

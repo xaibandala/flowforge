@@ -17,7 +17,11 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { getNodeDefinition, nodeOutputs } from '@flowforge/nodes';
-import type { ValidationIssue, WorkflowGraph } from '@flowforge/shared-types';
+import type {
+  NodeExecutionStatusName,
+  ValidationIssue,
+  WorkflowGraph,
+} from '@flowforge/shared-types';
 import { issuesFor } from './validation/use-validation';
 import { useTheme } from '@/components/theme/theme-provider';
 import { canConnect, useEditorStore } from './editor-store';
@@ -30,9 +34,30 @@ type CanvasNode = Node<
     settings: WorkflowGraph['nodes'][number]['settings'];
     errors: number;
     warnings: number;
+    runStatus?: NodeExecutionStatusName;
   },
   'workflowNode'
 >;
+
+/** Last run's node statuses: text plus colour, so the state never depends on colour alone. */
+const RUN_STATUS_LABEL: Record<NodeExecutionStatusName, string> = {
+  PENDING: 'Pending',
+  RUNNING: 'Running',
+  WAITING: 'Waiting',
+  SUCCESS: 'Success',
+  FAILED: 'Failed',
+  SKIPPED: 'Skipped',
+  CANCELLED: 'Cancelled',
+};
+const RUN_STATUS_CLASS: Record<NodeExecutionStatusName, string> = {
+  PENDING: 'bg-muted text-muted-foreground',
+  RUNNING: 'bg-sky-200 text-sky-950 dark:bg-sky-800 dark:text-sky-50',
+  WAITING: 'bg-violet-200 text-violet-950 dark:bg-violet-800 dark:text-violet-50',
+  SUCCESS: 'bg-emerald-200 text-emerald-950 dark:bg-emerald-800 dark:text-emerald-50',
+  FAILED: 'bg-destructive text-white',
+  SKIPPED: 'bg-muted text-muted-foreground',
+  CANCELLED: 'bg-amber-200 text-amber-950 dark:bg-amber-800 dark:text-amber-50',
+};
 
 function WorkflowNode({ data, selected }: NodeProps<CanvasNode>) {
   const definition = getNodeDefinition(data.nodeType);
@@ -60,6 +85,17 @@ function WorkflowNode({ data, selected }: NodeProps<CanvasNode>) {
           {data.errors
             ? `${data.errors} ${data.errors === 1 ? 'error' : 'errors'}`
             : `${data.warnings} ${data.warnings === 1 ? 'warning' : 'warnings'}`}
+        </span>
+      )}
+      {data.runStatus && (
+        <span
+          data-testid="run-status"
+          className={
+            'absolute -bottom-3 left-2 rounded-full px-2 text-xs font-semibold ' +
+            RUN_STATUS_CLASS[data.runStatus]
+          }
+        >
+          {RUN_STATUS_LABEL[data.runStatus]}
         </span>
       )}
       <p className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -96,9 +132,11 @@ const nodeTypes = { workflowNode: WorkflowNode };
 function CanvasInner({
   readOnly,
   issues,
+  runStatuses,
 }: {
   readOnly: boolean;
   issues: readonly ValidationIssue[];
+  runStatuses?: Readonly<Record<string, NodeExecutionStatusName>>;
 }) {
   const { theme } = useTheme();
   const graph = useEditorStore((state) => state.graph);
@@ -123,10 +161,11 @@ function CanvasInner({
             settings: node.settings,
             errors: own.filter((issue) => issue.severity === 'error').length,
             warnings: own.filter((issue) => issue.severity === 'warning').length,
+            runStatus: runStatuses?.[node.id],
           },
         };
       }),
-    [graph.nodes, selectedNodeId, issues],
+    [graph.nodes, selectedNodeId, issues, runStatuses],
   );
   const graphEdges = useMemo<Edge[]>(
     () =>
@@ -224,13 +263,15 @@ function CanvasInner({
 export function WorkflowCanvas({
   readOnly = false,
   issues = [],
+  runStatuses,
 }: {
   readOnly?: boolean;
   issues?: readonly ValidationIssue[];
+  runStatuses?: Readonly<Record<string, NodeExecutionStatusName>>;
 }) {
   return (
     <ReactFlowProvider>
-      <CanvasInner readOnly={readOnly} issues={issues} />
+      <CanvasInner readOnly={readOnly} issues={issues} runStatuses={runStatuses} />
     </ReactFlowProvider>
   );
 }

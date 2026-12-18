@@ -331,6 +331,17 @@ Node **inputs are not stored**: a node's input is the output of its upstream nod
 
 Indexes: IX (execution_id, id). Maximum 1,000 log rows per execution; after that one final "log limit reached" row is written.
 
+### 8.4 Implementation notes (Phase 8)
+
+Columns added while building the worker, because the engine needs them to resume from saved state:
+
+- `executions.active_ms` (INT): running time used so far, not counting waits, for the 1-hour budget.
+- `node_executions.branches` (JSON): every output handle a node activated. `output_branch` keeps the first one for display.
+- `node_executions.variables` (JSON): `$vars` additions from Set Variables.
+- `node_executions.resume_state` (JSON): state a waiting node gets back when it resumes.
+
+BullMQ job IDs use `-` instead of `:` (BullMQ 6 refuses `:` in custom IDs): `exec-{id}`, `exec-{id}-resume-{n}`. A truncated output (over 1 MB) is stored as `{ truncated: true, preview }`; a node after it that resumes from saved state sees that preview.
+
 ---
 
 ## 9. Audit

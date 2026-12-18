@@ -7,3 +7,4 @@ export * from './workspaces.js';
 export * from './graph.js';
 export * from './workflows.js';
 export * from './validation.js';
+export * from './executions.js';

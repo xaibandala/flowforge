@@ -2,6 +2,9 @@ import { Test } from '@nestjs/testing';
 import { parseEnv } from '@flowforge/server-common';
 import { Redis } from 'ioredis';
 import { describe, expect, it } from 'vitest';
+import { ExecutionProcessor } from '../src/executions/execution.processor.js';
+import { EXECUTIONS_QUEUE } from '../src/executions/queue.provider.js';
+import { ReconciliationService } from '../src/executions/reconciliation.service.js';
 import { ENV } from '../src/infrastructure.module.js';
 import { StartupService, WorkerStartupError } from '../src/startup.service.js';
 import { WorkerModule } from '../src/worker.module.js';
@@ -21,6 +24,13 @@ async function createContext(ping: () => Promise<string>) {
     .useValue(env)
     .overrideProvider(Redis)
     .useValue({ ping, quit: async () => 'OK' })
+    // Queue consumers are covered by the integration tests; here only startup is checked.
+    .overrideProvider(ExecutionProcessor)
+    .useValue({})
+    .overrideProvider(ReconciliationService)
+    .useValue({})
+    .overrideProvider(EXECUTIONS_QUEUE)
+    .useValue({ close: async () => undefined })
     .compile();
   return moduleRef;
 }

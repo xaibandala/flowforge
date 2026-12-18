@@ -103,8 +103,10 @@ describe('engine behavior', () => {
     };
     await expect(harness.engine.run(id)).rejects.toThrow();
     harness.store.saveNode = save;
-    harness.store.execution(id).status = 'QUEUED';
-    expect(await harness.engine.run(id)).toBe('SUCCESS');
+    // The execution is still RUNNING: a normal delivery must not take it, a recovery must.
+    expect(harness.store.execution(id).status).toBe('RUNNING');
+    expect(await harness.engine.run(id)).toBeNull();
+    expect(await harness.engine.run(id, { recover: true })).toBe('SUCCESS');
     expect(harness.calls).toEqual(['A', 'B', 'B', 'C']);
     expect(harness.store.node(id, 'B')?.attempt).toBe(2);
   });

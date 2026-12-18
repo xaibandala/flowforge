@@ -41,7 +41,7 @@ const nodeRegistry: NodeTypeRegistry = { get: getNodeDefinition };
  * Runs the shared validator (execution-engine.md §4). Errors reject the request with
  * 422 WORKFLOW_INVALID and `details.issues`; warnings are returned for `meta.warnings`.
  */
-function checkGraph(graph: unknown, mode: 'save' | 'publish'): ValidationIssue[] {
+export function checkGraph(graph: unknown, mode: 'save' | 'publish'): ValidationIssue[] {
   const result = validateWorkflowGraph(graph, nodeRegistry, { mode });
   if (!result.valid)
     throw new AppException(

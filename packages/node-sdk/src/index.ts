@@ -37,7 +37,7 @@ export interface NodeDefinition {
   credentialSlots?: readonly { name: string; type: string; required: boolean }[];
 }
 
-export type ExecutionMode = 'MANUAL' | 'TEST' | 'TRIGGER' | 'RETRY';
+export type ExecutionMode = 'MANUAL' | 'TEST' | 'WEBHOOK' | 'SCHEDULE' | 'RETRY';
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export interface NodeContext<TConfig = unknown> {

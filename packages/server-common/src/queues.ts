@@ -1,0 +1,63 @@
+/**
+ * Queue contract between the API (producer) and the worker (consumer), system architecture §4.
+ * Payloads carry IDs only; the database is the source of truth (ADR-0002).
+ */
+
+export const QUEUE_NAMES = {
+  executions: 'executions',
+  maintenance: 'maintenance',
+} as const;
+
+/** Lower runs first: interactive runs before webhooks before schedules. */
+export const EXECUTION_PRIORITY = {
+  MANUAL: 1,
+  TEST: 1,
+  RETRY: 1,
+  WEBHOOK: 2,
+  SCHEDULE: 3,
+} as const;
+
+export interface ExecutionJob {
+  executionId: string;
+  /** Set by reconciliation for an execution stuck RUNNING whose worker is gone. */
+  recover?: boolean;
+}
+
+export type MaintenanceJobName = 'reconcile';
+
+/**
+ * `exec-{id}`: one job per execution; BullMQ ignores an add while a job with this ID exists.
+ * (The schema doc wrote `exec:{id}`, but BullMQ 6 rejects `:` in custom job IDs.)
+ */
+export function executionJobId(executionId: string): string {
+  return `exec-${executionId}`;
+}
+
+/** `exec-{id}-resume-{n}`; `n` changes per wait, so each resume is its own job. */
+export function resumeJobId(executionId: string, resumeAt: Date): string {
+  return `exec-${executionId}-resume-${resumeAt.getTime()}`;
+}
+
+/** Pub/sub channel: the API asks the worker holding a RUNNING execution to stop it. */
+export const CANCEL_CHANNEL = 'ff:executions:cancel';
+/** Pub/sub channel for engine events (`execution:updated`, `node:updated`, `execution:log`). */
+export const EVENTS_CHANNEL = 'ff:executions:events';
+
+/**
+ * The BullMQ lock must outlast the longest node (5 min timeout) so a slow node is not
+ * treated as a stalled job (system architecture §4, R17).
+ */
+export const EXECUTION_LOCK_MS = 6 * 60 * 1000;
+
+/**
+ * Default options for execution jobs (BullMQ `JobsOptions` shape, kept dependency-free).
+ * A failed attempt (for example the database was briefly unreachable) is retried, and the
+ * retry recovers the execution where it stopped. Finished jobs are kept for a while so a
+ * duplicate add of `exec-{id}` is ignored, then removed.
+ */
+export const EXECUTION_JOB_OPTIONS = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 2_000 },
+  removeOnComplete: { age: 24 * 3600, count: 5_000 },
+  removeOnFail: { age: 7 * 24 * 3600, count: 5_000 },
+} as const;

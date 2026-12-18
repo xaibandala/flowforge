@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is complete on `phase-4/visual-builder`, stacked on Phase 3. Phase 5 is complete on `phase-5/validation`, stacked on Phase 4. Phase 6 is complete on `phase-6/execution-engine`, stacked on Phase 5. Phase 7 is complete on `phase-7/node-executors`, stacked on Phase 6. Next: Phase 8 (BullMQ background jobs).**
+**Phase 2 merged into `main` as `1dc799d` (2026-12-12). Phase 3 is complete on `phase-3/workflow-crud`, pending review and merge. Phase 4 is complete on `phase-4/visual-builder`, stacked on Phase 3. Phase 5 is complete on `phase-5/validation`, stacked on Phase 4. Phase 6 is complete on `phase-6/execution-engine`, stacked on Phase 5. Phase 7 is complete on `phase-7/node-executors`, stacked on Phase 6. Phase 8 is complete on `phase-8/background-jobs`, stacked on Phase 7. Next: Phase 9 (webhook triggers).**
 
 ## Planning (STEPS 1–9)
 
@@ -183,9 +183,32 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 - Switch compares values loosely (`"2"` matches `2`), like IF's `equals`, since expressions and typed text mix.
 - No real outbound proxy yet; noted in security.md for Phase 15.
 
+## Phase 8 summary
+
+**Built**
+
+- Prisma: `executions`, `node_executions` and `execution_logs` (migration `20261217073904_executions`), with the extra engine columns listed in schema doc §8.4.
+- `server-common`: queue names, job payloads, job IDs, priorities, pub/sub channels and shared job options. `QUEUE_PREFIX` env (default `ff:bull`) so tests never share jobs with a running dev worker.
+- API `ExecutionsModule`: F13 (manual and test runs) and E1–E6 (cursor-paginated list, details, node result with derived input, logs, cancel, retry).
+- Worker: `PrismaExecutionStore`, event publisher, `ExecutionProcessor` with cancel messages, and reconciliation on the `maintenance` queue. See engine doc §8.2.
+- Engine: `run(id, { recover })` claims an execution left `RUNNING` by a dead worker.
+- Web: Test run and Run published in the editor, a run panel polled every second (cancel, retry, failed nodes), and run status pills on canvas nodes.
+
+**Verified locally**
+
+- Integration with real MySQL and Redis: 6 worker tests (every acceptance criterion: the four-node run, crash recovery without rerunning finished nodes, requeue of a lost job, Delay freeing the worker and resuming on time, cancel and failure), 4 new API tests (F13 rules, cancel, retry copying only successful nodes, list/details/node/logs and pagination). All 29 integration tests pass.
+- 39 web tests, including the run panel (start, polling until finished, retry, no run when saving fails).
+
+**Deviations**
+
+- Job IDs use `-` (`exec-{id}`) because BullMQ 6 rejects `:`.
+- The Delay acceptance test uses 1.5 s instead of 30 s to keep the suite fast; the mechanism is the same.
+- No e2e test or demo GIF (no browser testing in this project; see agreed working rules).
+- Cancel of a `RUNNING` execution goes through Redis pub/sub plus the flag checked between nodes; the canvas updates by polling until Phase 11 adds sockets.
+
 ## Open items
 
-- Phase 3 to 7 branches are pushed but not merged; open PRs in order: `phase-3/workflow-crud` → `main`, then `phase-4/visual-builder`, `phase-5/validation`, `phase-6/execution-engine`, `phase-7/node-executors`.
+- Phase 3 to 8 branches are pushed but not merged; open PRs in order: `phase-3/workflow-crud` → `main`, then `phase-4/visual-builder`, `phase-5/validation`, `phase-6/execution-engine`, `phase-7/node-executors`, `phase-8/background-jobs`.
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.
 - Phase 8: extract the infrastructure module duplicated between `api` and `worker` once both use Prisma and BullMQ.

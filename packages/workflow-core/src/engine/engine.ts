@@ -105,10 +105,20 @@ export class WorkflowEngine {
   /** Runs or resumes an execution. Returns its status, or null if it could not be claimed. */
   async run(
     executionId: string,
-    options: { signal?: AbortSignal } = {},
+    options: {
+      signal?: AbortSignal;
+      /**
+       * Also claim an execution left RUNNING by a worker that died (ADR-0002, ADR-0006). Only
+       * for a redelivered job or reconciliation, when no other worker can still hold it.
+       */
+      recover?: boolean;
+    } = {},
   ): Promise<ExecutionStatus | null> {
     const { store, clock } = this.deps;
-    const execution = await store.claimExecution(executionId, ['QUEUED', 'WAITING']);
+    const execution = await store.claimExecution(
+      executionId,
+      options.recover ? ['QUEUED', 'WAITING', 'RUNNING'] : ['QUEUED', 'WAITING'],
+    );
     if (!execution) return null;
     return new ExecutionRun(this.deps, this.random, execution, clock.now(), options.signal).run();
   }

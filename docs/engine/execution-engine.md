@@ -383,6 +383,15 @@ Code: `packages/workflow-core/src/{engine,expressions,ports,testing}`. Adapters 
 - **Merge.** The engine gives a node with more than one input handle the map of active inputs, plus `connectedInputs` (handles that have an edge). The modes themselves are the Merge executor's job (Phase 7). The fixtures test the contract with a fake Merge executor.
 - **Variables.** `$vars` is built from `variables` returned in a node's success result (Set Variables), in plan order.
 - **Retry backoff.** `backoffMs × 2^(attempt − 1)` plus up to 20 % jitter.
-- **Recovery.** A node left `RUNNING` by a crash runs again; a retry copies only `SUCCESS` nodes (ADR-0006).
+- **Recovery.** A node left `RUNNING` by a crash runs again; a retry copies only `SUCCESS` nodes (ADR-0006). `run(id, { recover: true })` also claims an execution left `RUNNING`; the worker passes it for a redelivered job (`attemptsStarted > 1`) and for reconciliation of a stuck run, never for a first delivery.
 - **Step limit.** A 1,000-character expression cannot reach 10,000 steps; the limit guards against future functions or larger inputs.
 - **Coverage.** `pnpm --filter @flowforge/workflow-core test:coverage` enforces at least 90 % lines and branches; CI runs it.
+
+### 8.2 Worker (Phase 8)
+
+Code: `apps/worker/src/executions`.
+
+- `PrismaExecutionStore` implements the store with conditional `UPDATE ... WHERE status IN (...)` claims. `WorkerEventPublisher` saves `execution:log` events as log rows (1,000 maximum) and publishes every event on the Redis channel `ff:executions:events` for the Phase 11 gateway.
+- `ExecutionProcessor` consumes the `executions` queue (lock 6 minutes, longer than the 5-minute node limit). It keeps an `AbortController` per running execution and aborts it when the API publishes the ID on `ff:executions:cancel`.
+- `ReconciliationService` runs every minute from the `maintenance` queue. It queues again: `QUEUED` executions without a live job, `WAITING` executions past `resume_at`, and `RUNNING` executions with no progress for longer than the lock and no active job (with `recover`). Queuing twice is harmless because the claim is conditional.
+- Integration tests (`apps/worker/test/executions.integration.test.ts`, real MySQL and Redis): the Manual Trigger → HTTP Request → IF → Log run, recovery of a dead worker's execution without rerunning finished nodes, requeue of a lost job, Delay freeing the worker and resuming, cancel during a slow HTTP call, and a failing node.

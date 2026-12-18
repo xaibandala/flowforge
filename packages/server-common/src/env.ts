@@ -26,6 +26,11 @@ export const envSchema = z.object({
   MAIL_FROM: z.string().min(3).default('FlowForge <no-reply@flowforge.local>'),
 
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
+  /** BullMQ key prefix. Tests use their own so a running dev worker never takes their jobs. */
+  QUEUE_PREFIX: z
+    .string()
+    .regex(/^[\w:-]{1,40}$/)
+    .default('ff:bull'),
 });
 
 export type Env = z.infer<typeof envSchema>;

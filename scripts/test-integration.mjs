@@ -23,8 +23,12 @@ for (const args of [
     'exec',
     'vitest',
     'run',
+    // Suites share one database; run them one after another.
+    '--no-file-parallelism',
     'test/auth-workspaces.integration.test.ts',
+    'test/executions.integration.test.ts',
   ],
+  ['--filter', '@flowforge/worker', 'exec', 'vitest', 'run', 'test/executions.integration.test.ts'],
 ]) {
   const result = spawnSync(process.execPath, [pnpmEntry, ...args], { stdio: 'inherit', env });
   if (result.error) throw result.error;

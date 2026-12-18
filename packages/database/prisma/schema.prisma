@@ -24,30 +24,31 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
 
-  refreshTokens     RefreshToken[]
-  userTokens        UserToken[]
-  memberships       WorkspaceMember[]
-  createdWorkspaces Workspace[]           @relation("WorkspaceCreatedBy")
-  sentInvitations   WorkspaceInvitation[] @relation("InvitationInvitedBy")
-  auditLogs         AuditLog[]
-  workflowsCreated  Workflow[]        @relation("WorkflowCreatedBy")
-  workflowsUpdated  Workflow[]        @relation("WorkflowUpdatedBy")
-  versionsPublished WorkflowVersion[] @relation("VersionPublishedBy")
+  refreshTokens       RefreshToken[]
+  userTokens          UserToken[]
+  memberships         WorkspaceMember[]
+  createdWorkspaces   Workspace[]           @relation("WorkspaceCreatedBy")
+  sentInvitations     WorkspaceInvitation[] @relation("InvitationInvitedBy")
+  auditLogs           AuditLog[]
+  workflowsCreated    Workflow[]            @relation("WorkflowCreatedBy")
+  executionsTriggered Execution[]           @relation("ExecutionTriggeredBy")
+  workflowsUpdated    Workflow[]            @relation("WorkflowUpdatedBy")
+  versionsPublished   WorkflowVersion[]     @relation("VersionPublishedBy")
 
   @@map("users")
 }
 
 model RefreshToken {
-  id         String    @id @default(uuid(7)) @db.Char(36)
-  userId     String    @map("user_id") @db.Char(36)
-  familyId   String    @map("family_id") @db.Char(36)
-  tokenHash  String    @unique @map("token_hash") @db.Char(64)
-  expiresAt  DateTime  @map("expires_at") @db.DateTime(3)
-  usedAt     DateTime? @map("used_at") @db.DateTime(3)
-  revokedAt  DateTime? @map("revoked_at") @db.DateTime(3)
-  userAgent  String?   @map("user_agent") @db.VarChar(255)
-  ipAddress  String?   @map("ip_address") @db.VarChar(45)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  id        String    @id @default(uuid(7)) @db.Char(36)
+  userId    String    @map("user_id") @db.Char(36)
+  familyId  String    @map("family_id") @db.Char(36)
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.DateTime(3)
+  usedAt    DateTime? @map("used_at") @db.DateTime(3)
+  revokedAt DateTime? @map("revoked_at") @db.DateTime(3)
+  userAgent String?   @map("user_agent") @db.VarChar(255)
+  ipAddress String?   @map("ip_address") @db.VarChar(45)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -101,6 +102,7 @@ model Workspace {
   auditLogs   AuditLog[]
   workflows   Workflow[]
   tags        Tag[]
+  executions  Execution[]
 
   @@index([createdById])
   @@map("workspaces")
@@ -195,6 +197,7 @@ model Workflow {
   publishedVersion WorkflowVersion?  @relation("CurrentPublishedVersion", fields: [publishedVersionId], references: [id], onDelete: SetNull)
   versions         WorkflowVersion[] @relation("WorkflowVersions")
   tags             WorkflowTag[]
+  executions       Execution[]
 
   @@index([workspaceId, status, updatedAt])
   @@index([workspaceId, name])
@@ -211,9 +214,10 @@ model WorkflowVersion {
   publishedById      String?  @map("published_by_id") @db.Char(36)
   createdAt          DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
-  workflow    Workflow  @relation("WorkflowVersions", fields: [workflowId], references: [id], onDelete: Cascade)
-  currentFor  Workflow? @relation("CurrentPublishedVersion")
-  publishedBy User?     @relation("VersionPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  workflow    Workflow    @relation("WorkflowVersions", fields: [workflowId], references: [id], onDelete: Cascade)
+  currentFor  Workflow?   @relation("CurrentPublishedVersion")
+  publishedBy User?       @relation("VersionPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  executions  Execution[]
 
   @@unique([workflowId, versionNumber])
   @@map("workflow_versions")
@@ -243,4 +247,135 @@ model WorkflowTag {
   @@id([workflowId, tagId])
   @@index([tagId])
   @@map("workflow_tags")
+}
+
+// -------------------------------------------------------------- Executions
+
+enum ExecutionMode {
+  MANUAL
+  TEST
+  WEBHOOK
+  SCHEDULE
+  RETRY
+}
+
+enum ExecutionStatus {
+  PENDING
+  QUEUED
+  RUNNING
+  WAITING
+  SUCCESS
+  FAILED
+  CANCELLED
+}
+
+enum NodeExecutionStatus {
+  PENDING
+  RUNNING
+  WAITING
+  SUCCESS
+  FAILED
+  SKIPPED
+  CANCELLED
+}
+
+enum LogLevel {
+  DEBUG
+  INFO
+  WARN
+  ERROR
+}
+
+model Execution {
+  id                 String          @id @default(uuid(7)) @db.Char(36)
+  workspaceId        String          @map("workspace_id") @db.Char(36)
+  workflowId         String          @map("workflow_id") @db.Char(36)
+  workflowVersionId  String?         @map("workflow_version_id") @db.Char(36)
+  draftGraphSnapshot Json?           @map("draft_graph_snapshot")
+  mode               ExecutionMode
+  status             ExecutionStatus @default(QUEUED)
+  triggerNodeId      String          @map("trigger_node_id") @db.VarChar(64)
+  triggerData        Json?           @map("trigger_data")
+  triggeredById      String?         @map("triggered_by_id") @db.Char(36)
+  retryOfId          String?         @map("retry_of_id") @db.Char(36)
+  dedupeKey          String?         @map("dedupe_key") @db.VarChar(255)
+  priority           Int             @default(1) @db.TinyInt
+  resumeAt           DateTime?       @map("resume_at") @db.DateTime(3)
+  cancelRequestedAt  DateTime?       @map("cancel_requested_at") @db.DateTime(3)
+  eventSeq           Int             @default(0) @map("event_seq")
+  /// Running time used so far, not counting waits (engine 1-hour budget).
+  activeMs           Int             @default(0) @map("active_ms")
+  errorCode          String?         @map("error_code") @db.VarChar(64)
+  errorMessage       String?         @map("error_message") @db.VarChar(1000)
+  queuedAt           DateTime?       @map("queued_at") @db.DateTime(3)
+  startedAt          DateTime?       @map("started_at") @db.DateTime(3)
+  finishedAt         DateTime?       @map("finished_at") @db.DateTime(3)
+  durationMs         Int?            @map("duration_ms")
+  createdAt          DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workflow        Workflow         @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  workflowVersion WorkflowVersion? @relation(fields: [workflowVersionId], references: [id], onDelete: Cascade)
+  triggeredBy     User?            @relation("ExecutionTriggeredBy", fields: [triggeredById], references: [id], onDelete: SetNull)
+  retryOf         Execution?       @relation("ExecutionRetries", fields: [retryOfId], references: [id], onDelete: SetNull)
+  retries         Execution[]      @relation("ExecutionRetries")
+  nodes           NodeExecution[]
+  logs            ExecutionLog[]
+
+  @@unique([workflowId, dedupeKey])
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, status, createdAt])
+  @@index([workflowId, createdAt])
+  @@index([status, resumeAt])
+  @@index([retryOfId])
+  @@map("executions")
+}
+
+model NodeExecution {
+  id              String              @id @default(uuid(7)) @db.Char(36)
+  executionId     String              @map("execution_id") @db.Char(36)
+  nodeId          String              @map("node_id") @db.VarChar(64)
+  nodeType        String              @map("node_type") @db.VarChar(64)
+  status          NodeExecutionStatus @default(PENDING)
+  attempt         Int                 @default(0) @db.TinyInt
+  output          Json?
+  outputTruncated Boolean             @default(false) @map("output_truncated")
+  outputBranch    String?             @map("output_branch") @db.VarChar(64)
+  /// Every output handle activated (outputBranch holds the first, for display).
+  branches        Json?
+  /// `$vars` additions from Set Variables.
+  variables       Json?
+  /// State a waiting node (Delay) gets back when it resumes.
+  resumeState     Json?               @map("resume_state")
+  error           Json?
+  copiedFromId    String?             @map("copied_from_id") @db.Char(36)
+  startedAt       DateTime?           @map("started_at") @db.DateTime(3)
+  finishedAt      DateTime?           @map("finished_at") @db.DateTime(3)
+  durationMs      Int?                @map("duration_ms")
+  createdAt       DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+
+  execution  Execution       @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  copiedFrom NodeExecution?  @relation("NodeExecutionCopies", fields: [copiedFromId], references: [id], onDelete: SetNull)
+  copies     NodeExecution[] @relation("NodeExecutionCopies")
+
+  @@unique([executionId, nodeId])
+  @@index([copiedFromId])
+  @@map("node_executions")
+}
+
+model ExecutionLog {
+  id          BigInt   @id @default(autoincrement())
+  executionId String   @map("execution_id") @db.Char(36)
+  nodeId      String?  @map("node_id") @db.VarChar(64)
+  level       LogLevel
+  message     String   @db.VarChar(2000)
+  data        Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@index([executionId, id])
+  @@map("execution_logs")
 }

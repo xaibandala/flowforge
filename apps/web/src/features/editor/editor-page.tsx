@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { builtInNodeTypes } from '@flowforge/nodes';
-import { hasPermission } from '@flowforge/shared-types';
+import { hasPermission, type NodeExecutionStatusName } from '@flowforge/shared-types';
 import { actionClass, controlClass } from '@/components/common/forms';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import type { Workflow } from '@/features/workflows/types';
 import { ApiRequestError, api } from '@/lib/api';
 import { autoLayout } from './auto-layout';
 import { ConfigPanel } from './config-panel';
+import { RunPanel } from './run-panel';
 import { useEditorStore } from './editor-store';
 import { WorkflowCanvas } from './workflow-canvas';
 import { IssuesPanel } from './validation/issues-panel';
@@ -24,6 +25,7 @@ export function EditorPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [conflict, setConflict] = useState<number | null>(null);
+  const [runStatuses, setRunStatuses] = useState<Record<string, NodeExecutionStatusName>>();
   const graph = useEditorStore((state) => state.graph);
   const name = useEditorStore((state) => state.name);
   const revision = useEditorStore((state) => state.draftRevision);
@@ -35,6 +37,7 @@ export function EditorPage() {
   const future = useEditorStore((state) => state.future);
   const canWrite = !!workspace && hasPermission(workspace.role, 'workflows.write');
   const canPublish = !!workspace && hasPermission(workspace.role, 'workflows.publish');
+  const canRun = !!workspace && hasPermission(workspace.role, 'executions.run');
   const workflow = useQuery({
     queryKey: ['workflow', workspace?.id, workflowId],
     queryFn: () => api<{ data: Workflow }>(base),
@@ -160,6 +163,12 @@ export function EditorPage() {
       setBusy(false);
     }
   }
+  /** A test run uses the draft as saved: save pending changes first. */
+  async function prepareDraft(): Promise<number | null> {
+    if (!useEditorStore.getState().dirty) return useEditorStore.getState().draftRevision;
+    const saved = await save();
+    return saved?.draftRevision ?? null;
+  }
   const selected = graph.nodes.find((node) => node.id === selectedNodeId);
 
   return (
@@ -242,14 +251,6 @@ export function EditorPage() {
                   type="button"
                   className="min-h-12 rounded border px-3 opacity-50"
                   disabled
-                  title="Available in Phase 8"
-                >
-                  Run
-                </button>
-                <button
-                  type="button"
-                  className="min-h-12 rounded border px-3 opacity-50"
-                  disabled
                   title="Available in Phase 9"
                 >
                   Activate
@@ -264,6 +265,16 @@ export function EditorPage() {
             <p id="publish-blocked" className="text-sm text-muted-foreground">
               Fix {errorCount} {errorCount === 1 ? 'error' : 'errors'} below to publish.
             </p>
+          )}
+          {workspace && workflowId && (
+            <RunPanel
+              workspaceId={workspace.id}
+              workflowId={workflowId}
+              published={!!item.publishedVersion}
+              canRun={canRun && item.status !== 'ARCHIVED'}
+              prepareDraft={prepareDraft}
+              onStatuses={setRunStatuses}
+            />
           )}
           <div className="grid gap-4 xl:grid-cols-[12rem_minmax(0,1fr)_20rem]">
             <aside aria-label="Node palette" className="space-y-4 rounded-lg border bg-card p-3">
@@ -299,7 +310,11 @@ export function EditorPage() {
                 </section>
               ))}
             </aside>
-            <WorkflowCanvas readOnly={readOnly} issues={validation.issues} />
+            <WorkflowCanvas
+              readOnly={readOnly}
+              issues={validation.issues}
+              runStatuses={runStatuses}
+            />
             {selected && !readOnly ? (
               <ConfigPanel
                 key={`${selected.id}:${selected.name}:${JSON.stringify(selected.config)}`}
