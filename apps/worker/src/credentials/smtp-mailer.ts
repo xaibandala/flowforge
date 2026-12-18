@@ -31,9 +31,23 @@ function settingsOf(smtp: Record<string, string>): SmtpSettings {
  * the checked address while TLS still verifies the original host name.
  */
 export class SmtpMailer implements Mailer {
-  constructor(private readonly options: { allowPrivate: boolean }) {}
+  constructor(
+    private readonly options: {
+      allowPrivate: boolean;
+      /** DEMO_MODE (R19): every message goes to this server (Mailpit), never the credential's. */
+      sandbox?: { host: string; port: number; secure: boolean };
+    },
+  ) {}
 
   private async transport(smtp: Record<string, string>, timeoutMs: number) {
+    const sandbox = this.options.sandbox;
+    if (sandbox)
+      return nodemailer.createTransport({
+        ...sandbox,
+        connectionTimeout: CONNECT_TIMEOUT_MS,
+        greetingTimeout: CONNECT_TIMEOUT_MS,
+        socketTimeout: timeoutMs,
+      });
     const settings = settingsOf(smtp);
     let address = settings.host;
     if (!isIP(address)) {

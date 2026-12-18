@@ -14,6 +14,7 @@ import { SecretRedactor } from '../credentials/redactor.js';
 import { SmtpMailer } from '../credentials/smtp-mailer.js';
 import { MAILER } from '../credentials/tokens.js';
 import { CredentialTestProcessor } from '../credentials/credential-test.processor.js';
+import { RetentionService } from '../maintenance/retention.service.js';
 import { QueueResumeScheduler, systemClock, WorkerEventPublisher } from './adapters.js';
 import {
   DEFAULT_TIMINGS,
@@ -33,11 +34,22 @@ export { MAILER } from '../credentials/tokens.js';
   providers: [
     executionsQueueProvider,
     { provide: WORKER_TIMINGS, useValue: DEFAULT_TIMINGS },
-    { provide: SAFE_HTTP_CLIENT, useFactory: () => new NodeSafeHttpClient() },
+    {
+      provide: SAFE_HTTP_CLIENT,
+      inject: [ENV],
+      useFactory: (env: Env) =>
+        new NodeSafeHttpClient(env.DEMO_MODE ? { allowedHosts: env.DEMO_HTTP_ALLOWLIST } : {}),
+    },
     {
       provide: MAILER,
       inject: [ENV],
-      useFactory: (env: Env) => new SmtpMailer({ allowPrivate: env.CREDENTIAL_SMTP_ALLOW_PRIVATE }),
+      useFactory: (env: Env) =>
+        new SmtpMailer({
+          allowPrivate: env.CREDENTIAL_SMTP_ALLOW_PRIVATE,
+          ...(env.DEMO_MODE
+            ? { sandbox: { host: env.SMTP_HOST, port: env.SMTP_PORT, secure: env.SMTP_SECURE } }
+            : {}),
+        }),
     },
     { provide: SecretRedactor, useFactory: () => new SecretRedactor() },
     {
@@ -78,6 +90,7 @@ export { MAILER } from '../credentials/tokens.js';
     ExecutionProcessor,
     ReconciliationService,
     CredentialTestProcessor,
+    RetentionService,
   ],
   exports: [ExecutionProcessor, ReconciliationService, EXECUTIONS_QUEUE, WORKER_TIMINGS, MAILER],
 })

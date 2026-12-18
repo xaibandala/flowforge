@@ -26,6 +26,11 @@ export interface SafeHttpOptions {
   resolve?: (hostname: string) => Promise<ResolvedAddress[]>;
   /** Address policy; injectable so tests can reach a local server. Never relax it in production. */
   isAllowedAddress?: (address: string) => boolean;
+  /**
+   * DEMO_MODE (R19): only these host names, or their subdomains, may be called. Checked on
+   * every redirect hop, in addition to the address policy.
+   */
+  allowedHosts?: readonly string[];
 }
 
 export const SAFE_HTTP_DEFAULTS = {
@@ -69,6 +74,7 @@ export class NodeSafeHttpClient implements SafeHttpClient {
   private readonly maxRedirects: number;
   private readonly resolve: (hostname: string) => Promise<ResolvedAddress[]>;
   private readonly isAllowedAddress: (address: string) => boolean;
+  private readonly allowedHosts?: readonly string[];
 
   constructor(options: SafeHttpOptions = {}) {
     this.maxTimeoutMs = options.maxTimeoutMs ?? SAFE_HTTP_DEFAULTS.maxTimeoutMs;
@@ -76,6 +82,7 @@ export class NodeSafeHttpClient implements SafeHttpClient {
     this.maxRedirects = options.maxRedirects ?? SAFE_HTTP_DEFAULTS.maxRedirects;
     this.resolve = options.resolve ?? defaultResolve;
     this.isAllowedAddress = options.isAllowedAddress ?? isPublicAddress;
+    this.allowedHosts = options.allowedHosts?.map((host) => host.toLowerCase());
   }
 
   async request(request: HttpRequest): Promise<HttpResponse> {
@@ -157,6 +164,14 @@ export class NodeSafeHttpClient implements SafeHttpClient {
       .toLowerCase();
     if (host === 'localhost' || host.endsWith('.localhost'))
       throw blocked('Requests to localhost are not allowed.');
+    if (
+      this.allowedHosts &&
+      !this.allowedHosts.some((allowed) => host === allowed || host.endsWith('.' + allowed))
+    )
+      throw new NodeError(
+        'HOST_NOT_ALLOWED',
+        `The demo only allows requests to: ${this.allowedHosts.join(', ')}.`,
+      );
     const literal = isIP(host);
     const addresses = literal
       ? [{ address: host, family: literal as 4 | 6 }]

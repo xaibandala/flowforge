@@ -334,6 +334,8 @@ model Execution {
   @@index([workspaceId, status, createdAt])
   @@index([workflowId, createdAt])
   @@index([status, resumeAt])
+  // Retention cleanup (R9): finished executions by age, across workspaces.
+  @@index([status, createdAt])
   @@index([retryOfId])
   @@map("executions")
 }

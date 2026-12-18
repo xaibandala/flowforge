@@ -8,6 +8,7 @@ import { RedisThrottlerStorage } from '../../common/throttling/redis-throttler.s
 import { AccessTokenService } from './access-token.service.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { LoginLockout } from './login-lockout.service.js';
 import { PasswordService } from './password.service.js';
 import { RefreshTokenService } from './refresh-token.service.js';
 import { UserTokenService } from './user-token.service.js';
@@ -23,6 +24,7 @@ import { UserTokenService } from './user-token.service.js';
     MailService,
     AuditService,
     RateLimiter,
+    LoginLockout,
     {
       provide: RedisThrottlerStorage,
       inject: [Redis],

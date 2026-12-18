@@ -42,6 +42,7 @@ for (const args of [
     'test/executions.integration.test.ts',
     'test/schedules.integration.test.ts',
     'test/credentials.integration.test.ts',
+    'test/maintenance.integration.test.ts',
   ],
 ]) {
   const result = spawnSync(process.execPath, [pnpmEntry, ...args], { stdio: 'inherit', env });

@@ -95,6 +95,49 @@ Details and signing examples: [webhooks.md](../features/webhooks.md).
 - Transform Data refuses output paths containing `__proto__`, `prototype` or `constructor`, so mappings cannot pollute prototypes.
 - The Webhook Trigger removes `Authorization`, `Cookie`, `Set-Cookie`, `Proxy-Authorization`, `X-API-Key` and the FlowForge signature header from its output.
 
+## Demo mode (Phase 13, risk R19)
+
+`DEMO_MODE=true` is for the public demo:
+
+- **HTTP Request** may only call hosts in `DEMO_HTTP_ALLOWLIST` and their subdomains, checked on every redirect hop (`HOST_NOT_ALLOWED`), on top of the SSRF address policy.
+- **Send Email** always delivers to `SMTP_HOST`/`SMTP_PORT` (Mailpit), whatever the credential says, so the demo cannot send real mail.
+- **Quota:** a workspace may start `DEMO_EXECUTIONS_PER_DAY` executions in 24 hours. Manual runs, test runs, retries and webhooks get 429 `EXECUTION_QUOTA_EXCEEDED`; a schedule occurrence over the quota is skipped.
+
+## Account lockout and retention (Phase 13)
+
+- **Lockout (R15).** After 10 wrong passwords for an email within 15 minutes, sign-in for that email is refused for 15 minutes with 429 `ACCOUNT_LOCKED` (audited as `auth.locked`). Unknown emails are counted the same way, so a lock reveals nothing; Redis keys hold a hash of the email. A successful sign-in clears the count, and a password reset lifts the lock. The per-IP route limit still applies.
+- **Retention (R9).** Every night at 03:00 UTC the worker deletes finished executions older than `EXECUTION_RETENTION_DAYS` (default 30, 0 keeps them) with their node runs and logs, and tokens that expired more than a day ago. It deletes 500 rows per statement through the `(status, created_at)` index and never touches queued, running or waiting executions.
+- **Logs (R7).** Besides the paths already listed in `packages/server-common/src/logger.ts`, request headers `Proxy-Authorization`, `X-API-Key` and the webhook signature, and any `authorization` or `ciphertext` key, are written as `[Redacted]`. Request bodies are not logged.
+- **Headers.** The API uses Helmet's defaults (CSP `default-src 'self'`, HSTS, `nosniff`, `frame-ancestors 'self'`, no `X-Powered-By`) and CORS limited to `APP_URL` with credentials. Headers for the web app's static files come with the Caddy setup in Phase 15.
+- **Dependencies.** CI runs `pnpm audit --audit-level high`. Two vulnerable transitive versions are overridden in `pnpm-workspace.yaml`; two moderate findings remain in `@swc/cli`'s `minimatch` 9, a build-time tool that never sees user input (accepted).
+
+## Risk status (R1–R20)
+
+Risks are defined in [requirements-analysis.md](../architecture/requirements-analysis.md) §2.
+
+| Risk                                | Status                       | Mitigation and test                                                                                                                                                                                                           |
+| ----------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1 Scope                            | Mitigated                    | Strict MVP (mvp-scope.md), delivered in Phase 11 before extras                                                                                                                                                                |
+| R2 Duplicate side effects           | Mitigated, one part accepted | Job ID = execution ID, conditional node claims, stored outputs reused (engine tests, worker integration). The optional idempotency header on HTTP Request is not built: a node interrupted mid-call may have run (documented) |
+| R3 Engine semantics                 | Mitigated                    | Specified in execution-engine.md; golden fixtures, 90 % coverage gate on `workflow-core`                                                                                                                                      |
+| R4 Waiting and resuming             | Mitigated                    | `WAITING` + `resumeAt` in MySQL, reconciliation every few minutes, Redis AOF (worker integration)                                                                                                                             |
+| R5 SSRF                             | Mitigated                    | Resolve-check-pin, redirect re-checks, limits (`safe-http.test.ts`); SMTP hosts checked the same way                                                                                                                          |
+| R6 Expressions                      | Mitigated                    | Own parser, blocked prototype paths, length, depth and size limits (expression tests with attack strings)                                                                                                                     |
+| R7 Secret leakage                   | Mitigated                    | Encryption with key versions, worker-only decryption, redaction, log paths (credentials leak test)                                                                                                                            |
+| R8 Cross-workspace access           | Mitigated                    | Membership guard on every workspace route, queries filtered by workspace (non-member 404 test, credential and realtime tests)                                                                                                 |
+| R9 Database growth                  | Mitigated                    | 1 MB output cap, retention job, 1-minute minimum schedule interval (maintenance integration test)                                                                                                                             |
+| R10 MySQL JSON limits               | Mitigated                    | JSON only for whole documents, filters on columns, size caps                                                                                                                                                                  |
+| R11 Real-time across processes      | Mitigated                    | Redis emitter and adapter, snapshot + `seq` ordering (realtime integration, live-state tests)                                                                                                                                 |
+| R12 Scheduler drift                 | Mitigated                    | Deterministic scheduler IDs, reconcile on startup and on changes, IANA zones and cron validation (schedules integration)                                                                                                      |
+| R13 Webhook abuse                   | Mitigated                    | Per-endpoint rate limit, 1 MB body limit, HMAC with 5-minute window, Idempotency-Key, 202 after queueing (webhooks integration)                                                                                               |
+| R14 Concurrent edits                | Mitigated                    | Draft revision, 409 on stale saves (workflow integration)                                                                                                                                                                     |
+| R15 Tokens and CSRF                 | Mitigated                    | Rotation with reuse detection, httpOnly SameSite=Strict cookie, Origin check, route limits, account lockout (auth integration)                                                                                                |
+| R16 Build tooling                   | Resolved                     | ADR-0005: ESM everywhere, Vitest                                                                                                                                                                                              |
+| R17 Cancellation and timeouts       | Mitigated                    | `AbortSignal` per node, cancel channel, node and execution time limits (engine and worker tests)                                                                                                                              |
+| R18 Retry semantics                 | Mitigated                    | Retry links to the original and reuses successful nodes (executions integration)                                                                                                                                              |
+| R19 Demo abuse                      | Mitigated                    | `DEMO_MODE` allowlist, mail sandbox, daily quota (safe-http and maintenance tests)                                                                                                                                            |
+| R20 Integration test infrastructure | Mitigated                    | MySQL and Redis service containers in CI, per-run queue prefixes and `_test` database                                                                                                                                         |
+
 ## Later phases
 
 Safe expressions are described in [execution-engine.md](../engine/execution-engine.md) §4. Demo quotas and retention are tracked in the roadmap for their corresponding implementation phases.

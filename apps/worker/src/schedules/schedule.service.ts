@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { PrismaClient } from '@flowforge/database';
+import { executionQuotaReached, PrismaClient } from '@flowforge/database';
 import {
+  type Env,
   EXECUTION_PRIORITY,
   type ExecutionJob,
   executionJobId,
@@ -10,12 +11,13 @@ import {
 } from '@flowforge/server-common';
 import type { Queue } from 'bullmq';
 import { EXECUTIONS_QUEUE } from '../executions/queue.provider.js';
+import { ENV } from '../infrastructure.module.js';
 import { TRIGGERS_QUEUE } from './queue.provider.js';
 
 /** Scheduler on the triggers queue that runs schedule reconciliation itself. */
 export const RECONCILE_SCHEDULER_ID = 'reconcile-schedules';
 
-export type FireResult = 'queued' | 'duplicate' | 'inactive';
+export type FireResult = 'queued' | 'duplicate' | 'inactive' | 'quota';
 
 export interface ScheduleReconcileResult {
   registered: string[];
@@ -31,6 +33,7 @@ export class ScheduleService {
     @Inject(PrismaClient) private readonly prisma: PrismaClient,
     @Inject(TRIGGERS_QUEUE) private readonly triggers: Queue<TriggerJob>,
     @Inject(EXECUTIONS_QUEUE) private readonly executions: Queue<ExecutionJob>,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   /**
@@ -48,6 +51,16 @@ export class ScheduleService {
       await this.triggers.removeJobScheduler(scheduledTriggerId);
       return 'inactive';
     }
+    // DEMO_MODE (R19): an occurrence over the quota is skipped, not queued for later.
+    if (
+      this.env.DEMO_MODE &&
+      (await executionQuotaReached(
+        this.prisma,
+        trigger.workspaceId,
+        this.env.DEMO_EXECUTIONS_PER_DAY,
+      ))
+    )
+      return 'quota';
     let executionId: string;
     try {
       const execution = await this.prisma.execution.create({

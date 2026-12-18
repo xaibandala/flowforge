@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phases 1 to 11 (MVP, milestone M4) are merged into `main` (2026-12-18). Phase 12 is complete on `phase-12/credentials`. Next: Phase 13 (security hardening).**
+**Phases 1 to 12 are merged into `main` (2026-12-18). Phase 13 is complete on `phase-13/security-hardening`. Next: Phase 14 (automated testing).**
 
 ## Planning (STEPS 1–9)
 
@@ -26,7 +26,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | 10 Scheduled workflows              | Done        |
 | 11 History and real-time monitoring | Done        |
 | 12 Credentials and integrations     | Done        |
-| 13 Security hardening               | Not started |
+| 13 Security hardening               | Done        |
 | 14 Automated testing                | Not started |
 | 15 Docker and deployment            | Not started |
 | 16 Portfolio documentation          | Not started |
@@ -288,6 +288,28 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 
 - The Integrations page is a section of the Credentials page and reads the shared definitions; N1/N2 serve the same data for API clients.
 - Application logs never receive credential values (nothing logs them); the leak test covers stored and queued data.
+
+## Phase 13 summary
+
+**Built**
+
+- Risk status table for R1–R20 in [security.md](../security/security.md), with the test that covers each.
+- `DEMO_MODE`: HTTP host allowlist checked on every redirect, Send Email forced to the Mailpit sandbox, daily execution quota per workspace (429 `EXECUTION_QUOTA_EXCEEDED` for runs, retries and webhooks; schedule occurrences skipped).
+- Account lockout: 10 failures per email in 15 minutes lock sign-in for 15 minutes (429 `ACCOUNT_LOCKED`, audit `auth.locked`), unknown emails included; cleared by a successful sign-in or a password reset.
+- Nightly retention job (03:00 UTC): finished executions older than `EXECUTION_RETENTION_DAYS` and long-expired tokens, deleted in batches of 500; new `(status, created_at)` index.
+- More log redaction paths; `pnpm audit --audit-level high` in CI, with overrides for `effect` and `minimatch`.
+
+**Verified locally**
+
+- Integration: lockout (known and unknown emails, audit, clearing), retention (only old finished executions, with their nodes and logs; tokens; 0 keeps everything), quota counting.
+- Unit: demo host allowlist, including a redirect to an unlisted host.
+- `pnpm audit`: no high or critical findings.
+
+**Deviations**
+
+- The security regression suite reuses the existing tests (non-member 404 on every workspace route, SSRF, expression attack strings, refresh reuse, CSRF origin) rather than a separate suite; the risk table names them.
+- The optional HTTP idempotency header (R2) is not built; documented as accepted.
+- Two moderate audit findings remain in a build tool (`@swc/cli`), accepted.
 
 ## Open items
 

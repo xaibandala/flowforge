@@ -1,8 +1,9 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
-import { type Prisma, PrismaClient } from '@flowforge/database';
+import { executionQuotaReached, type Prisma, PrismaClient } from '@flowforge/database';
 import { getNodeDefinition } from '@flowforge/nodes';
 import {
   CANCEL_CHANNEL,
+  type Env,
   EXECUTION_PRIORITY,
   type ExecutionJob,
   executionJobId,
@@ -25,6 +26,7 @@ import type { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { AppException } from '../../common/errors/app-exception.js';
 import type { WorkspaceMembership } from '../../common/workspaces/workspace-access.guard.js';
+import { ENV } from '../../infrastructure/infrastructure.module.js';
 import { checkGraph } from '../workflows/workflows.service.js';
 import { EXECUTIONS_QUEUE } from './queue.provider.js';
 
@@ -75,7 +77,19 @@ export class ExecutionsService {
     @Inject(PrismaClient) private readonly prisma: PrismaClient,
     @Inject(Redis) private readonly redis: Redis,
     @Inject(EXECUTIONS_QUEUE) private readonly queue: Queue<ExecutionJob>,
+    @Inject(ENV) private readonly env: Env,
   ) {}
+
+  /** DEMO_MODE (R19): refuses a new execution once the workspace used its daily quota. */
+  async assertQuota(workspaceId: string): Promise<void> {
+    if (!this.env.DEMO_MODE) return;
+    if (await executionQuotaReached(this.prisma, workspaceId, this.env.DEMO_EXECUTIONS_PER_DAY))
+      throw new AppException(
+        ErrorCode.EXECUTION_QUOTA_EXCEEDED,
+        `The demo allows ${this.env.DEMO_EXECUTIONS_PER_DAY} executions per workspace in 24 hours.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+  }
 
   /** F13: creates a QUEUED execution, then adds its job. */
   async execute(member: WorkspaceMembership, workflowId: string, body: ExecuteWorkflowRequest) {
@@ -113,6 +127,7 @@ export class ExecutionsService {
       graph = workflow.draftGraph as unknown as WorkflowGraph;
     }
     const triggerNodeId = this.triggerFor(graph, body.mode, body.triggerNodeId);
+    await this.assertQuota(member.workspaceId);
 
     const execution = await this.prisma.execution.create({
       data: {
@@ -431,6 +446,7 @@ export class ExecutionsService {
         HttpStatus.CONFLICT,
       );
 
+    await this.assertQuota(member.workspaceId);
     const execution = await this.prisma.$transaction(async (tx) => {
       const created = await tx.execution.create({
         data: {

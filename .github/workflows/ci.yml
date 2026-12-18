@@ -58,6 +58,9 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Dependency audit (fails on high or critical)
+        run: pnpm audit --audit-level high
+
       - name: Build shared packages
         run: pnpm build:packages
 
@@ -76,7 +79,7 @@ jobs:
       - name: Engine coverage (at least 90 % lines and branches)
         run: pnpm --filter @flowforge/workflow-core test:coverage
 
-      - name: Authentication and workspace integration tests
+      - name: Integration tests (MySQL and Redis)
         run: pnpm test:integration
 
       - name: Build apps

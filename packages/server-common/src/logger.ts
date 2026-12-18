@@ -8,6 +8,9 @@ import { pino, type Logger, type LoggerOptions } from 'pino';
 export const REDACTED_LOG_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
+  'req.headers["proxy-authorization"]',
+  'req.headers["x-api-key"]',
+  'req.headers["x-flowforge-signature"]',
   'res.headers["set-cookie"]',
   '*.password',
   '*.currentPassword',
@@ -18,6 +21,8 @@ export const REDACTED_LOG_PATHS = [
   '*.secret',
   '*.signingSecret',
   '*.apiKey',
+  '*.authorization',
+  '*.ciphertext',
 ];
 
 export function createLoggerOptions(service: ServiceName, level: string): LoggerOptions {

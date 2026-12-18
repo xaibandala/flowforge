@@ -234,6 +234,24 @@ describe('NodeSafeHttpClient', () => {
     expect(seen[1]?.headers['x-trace']).toBe('t');
   });
 
+  it('allows only listed hosts in DEMO_MODE, on every redirect hop', async () => {
+    const demo = new NodeSafeHttpClient({
+      resolve,
+      isAllowedAddress: localTestServer,
+      allowedHosts: ['API.test'],
+    });
+    expect((await demo.request({ method: 'GET', url: at('/json') })).status).toBe(200);
+    const other = `http://other.test:${port}/json`;
+    expect(await codeOf(demo.request({ method: 'GET', url: other }))).toEqual({
+      code: 'HOST_NOT_ALLOWED',
+      retryable: false,
+    });
+    // A listed host may not redirect to an unlisted one.
+    expect((await codeOf(demo.request({ method: 'GET', url: at('/cross-origin') }))).code).toBe(
+      'HOST_NOT_ALLOWED',
+    );
+  });
+
   it('stops after too many redirects', async () => {
     expect((await codeOf(client.request({ method: 'GET', url: at('/loop') }))).code).toBe(
       'TOO_MANY_REDIRECTS',

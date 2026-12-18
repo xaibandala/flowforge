@@ -35,3 +35,23 @@ export async function pingDatabase(client: PrismaClient): Promise<boolean> {
     return false;
   }
 }
+
+/** Rolling window of the DEMO_MODE execution quota (R19). */
+export const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * True when the workspace has started `limit` executions in the last 24 hours. Uses the
+ * `(workspace_id, created_at)` index. Not exact under concurrent starts, which is fine for a
+ * demo quota.
+ */
+export async function executionQuotaReached(
+  client: Pick<PrismaClient, 'execution'>,
+  workspaceId: string,
+  limit: number,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const count = await client.execution.count({
+    where: { workspaceId, createdAt: { gte: new Date(now.getTime() - QUOTA_WINDOW_MS) } },
+  });
+  return count >= limit;
+}

@@ -13,6 +13,7 @@ import { MailService } from '../src/modules/mail/mail.service.js';
 import { type MailMessage } from '../src/modules/mail/mail-templates.js';
 import { RedisThrottlerStorage } from '../src/common/throttling/redis-throttler.storage.js';
 import { hashOpaqueToken } from '../src/modules/auth/opaque-token.js';
+import { LOCKOUT_MAX_FAILURES, LoginLockout } from '../src/modules/auth/login-lockout.service.js';
 
 const enabled = process.env['RUN_INTEGRATION'] === '1';
 const runId = randomUUID();
@@ -573,6 +574,41 @@ describe.skipIf(!enabled)('authentication and workspaces with MySQL and Redis', 
     expect(await db.workspaceMember.count({ where: { workspaceId, role: 'OWNER' } })).toBe(1);
   });
 
+  it('locks sign-in for an email after repeated failures, also for unknown emails', async () => {
+    const lockout = app.get(LoginLockout);
+    const unknown = `nobody-${randomUUID()}@example.test`;
+    for (let index = 1; index < LOCKOUT_MAX_FAILURES; index++) await lockout.fail(owner.email);
+    // The last allowed failure goes through the route and locks the account.
+    await request(server())
+      .post(v1 + '/auth/login')
+      .send({ email: owner.email, password: 'wrong' })
+      .expect(401);
+    const locked = await request(server())
+      .post(v1 + '/auth/login')
+      .send({ email: owner.email, password })
+      .expect(429);
+    expect(locked.body.error).toMatchObject({ code: 'ACCOUNT_LOCKED' });
+    expect(locked.body.error.details.retryAfterSeconds).toBeGreaterThan(0);
+    expect(
+      await db.auditLog.count({ where: { actorUserId: owner.id, action: 'auth.locked' } }),
+    ).toBe(1);
+
+    // Unknown emails lock the same way, so a lock does not reveal an account.
+    for (let index = 0; index < LOCKOUT_MAX_FAILURES; index++) await lockout.fail(unknown);
+    const unknownLocked = await request(server())
+      .post(v1 + '/auth/login')
+      .send({ email: unknown, password })
+      .expect(429);
+    expect(unknownLocked.body.error.code).toBe('ACCOUNT_LOCKED');
+
+    await lockout.clear(owner.email);
+    await lockout.clear(unknown);
+    await request(server())
+      .post(v1 + '/auth/login')
+      .send({ email: owner.email, password })
+      .expect(200);
+  });
+
   it('enforces the Redis-backed login limit', async () => {
     let status = 0;
     for (let index = 0; index < 11; index++) {
@@ -584,6 +620,7 @@ describe.skipIf(!enabled)('authentication and workspaces with MySQL and Redis', 
       if (status === 429) break;
     }
     expect(status).toBe(429);
+    await app.get(LoginLockout).clear(owner.email);
   });
 
   it('creates, filters, publishes and restores workflows with revision and role checks', async () => {

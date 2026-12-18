@@ -15,6 +15,7 @@ import { type Env } from '@flowforge/server-common';
 import { ENV } from '../../infrastructure/infrastructure.module.js';
 import { isUniqueViolation } from '../../common/errors/prisma-errors.js';
 import type { RequestContext } from '../../common/http/request-context.js';
+import { LoginLockout } from './login-lockout.service.js';
 import { RateLimiter } from '../../common/throttling/rate-limiter.js';
 import { AuditService } from '../audit/audit.service.js';
 import { passwordResetEmail, verificationEmail } from '../mail/mail-templates.js';
@@ -50,6 +51,7 @@ export class AuthService {
     @Inject(MailService) private readonly mail: MailService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(RateLimiter) private readonly rateLimiter: RateLimiter,
+    @Inject(LoginLockout) private readonly lockout: LoginLockout,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -92,14 +94,23 @@ export class AuthService {
   /** A2 */
   async login(input: LoginRequest, context: RequestContext): Promise<SessionResult> {
     const email = resolveLoginEmail(input.email, this.env.NODE_ENV);
+    const lockedFor = await this.lockout.lockedFor(email);
+    if (lockedFor)
+      throw new AppException(
+        ErrorCode.ACCOUNT_LOCKED,
+        `Too many failed sign-ins. Try again in ${Math.ceil(lockedFor / 60)} minutes, or reset your password.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+        { retryAfterSeconds: lockedFor },
+      );
     const user = await this.prisma.user.findUnique({ where: { email } });
     const valid = user
       ? await this.passwords.verify(user.passwordHash, input.password)
       : await this.passwords.verifyDummy(input.password);
 
     if (!user || !valid) {
+      const locked = await this.lockout.fail(email);
       await this.audit.record({
-        action: 'auth.login_failed',
+        action: locked ? 'auth.locked' : 'auth.login_failed',
         actorUserId: user?.id ?? null,
         metadata: { reason: user ? 'wrong_password' : 'unknown_email' },
         context,
@@ -111,6 +122,7 @@ export class AuthService {
       );
     }
 
+    await this.lockout.clear(email);
     const updated = await this.prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
@@ -198,12 +210,22 @@ export class AuthService {
   async resetPassword(input: ResetPasswordRequest, context: RequestContext): Promise<void> {
     this.assertNotCommon(input.password);
     const passwordHash = await this.passwords.hash(input.password);
-    await this.prisma.$transaction(async (tx) => {
-      const userId = await this.userTokens.consume(input.token, 'PASSWORD_RESET', tx);
-      await tx.user.update({ where: { id: userId }, data: { passwordHash } });
-      await this.refreshTokens.revokeAllForUser(userId, undefined, tx);
-      await this.audit.record({ action: 'auth.password_reset', actorUserId: userId, context }, tx);
-    });
+    await this.prisma
+      .$transaction(async (tx) => {
+        const userId = await this.userTokens.consume(input.token, 'PASSWORD_RESET', tx);
+        await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+        await this.refreshTokens.revokeAllForUser(userId, undefined, tx);
+        await this.audit.record(
+          { action: 'auth.password_reset', actorUserId: userId, context },
+          tx,
+        );
+        return userId;
+      })
+      .then(async (userId) => {
+        // A reset proves control of the address, so it lifts a lock.
+        const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+        await this.lockout.clear(user.email);
+      });
   }
 
   /** A9 */

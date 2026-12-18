@@ -11,6 +11,7 @@ import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { type Env } from '@flowforge/server-common';
 import { ENV } from '../infrastructure.module.js';
+import { RetentionService } from '../maintenance/retention.service.js';
 import { EXECUTIONS_QUEUE } from './queue.provider.js';
 import { WORKER_TIMINGS, type WorkerTimings } from './execution.processor.js';
 
@@ -38,6 +39,7 @@ export class ReconciliationService implements OnApplicationBootstrap, OnApplicat
     @Inject(EXECUTIONS_QUEUE) private readonly queue: Queue<ExecutionJob>,
     @Inject(WORKER_TIMINGS) private readonly timings: WorkerTimings,
     @Inject(ENV) private readonly env: Env,
+    @Inject(RetentionService) private readonly retention: RetentionService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -50,11 +52,21 @@ export class ReconciliationService implements OnApplicationBootstrap, OnApplicat
       { every: this.timings.reconcileEveryMs },
       { name: 'reconcile', opts: { removeOnComplete: 100, removeOnFail: 100 } },
     );
-    this.worker = new Worker(QUEUE_NAMES.maintenance, () => this.reconcile(), {
-      connection: this.redis,
-      prefix: this.env.QUEUE_PREFIX,
-      concurrency: 1,
-    });
+    // Retention cleanup (R9), nightly at 03:00 UTC.
+    await this.maintenance.upsertJobScheduler(
+      'retention',
+      { pattern: '0 3 * * *', tz: 'UTC' },
+      { name: 'retention', opts: { removeOnComplete: 30, removeOnFail: 30 } },
+    );
+    this.worker = new Worker(
+      QUEUE_NAMES.maintenance,
+      (job) => (job.name === 'retention' ? this.retention.cleanup() : this.reconcile()),
+      {
+        connection: this.redis,
+        prefix: this.env.QUEUE_PREFIX,
+        concurrency: 1,
+      },
+    );
   }
 
   async reconcile(now = new Date()): Promise<ReconcileResult> {

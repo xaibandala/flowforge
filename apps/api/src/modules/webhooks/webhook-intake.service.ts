@@ -132,6 +132,7 @@ export class WebhookIntakeService {
       if (previous) return { data: { executionId: previous } };
     }
 
+    await this.executions.assertQuota(endpoint.workspaceId);
     const triggerData = {
       body: parseBody(request.rawBody, header('content-type')),
       headers: cleanHeaders(request.headers),
