@@ -1,8 +1,9 @@
 import type { PrismaClient } from '@flowforge/database';
-import { EVENTS_CHANNEL, type ExecutionJob, resumeJobId } from '@flowforge/server-common';
+import { type ExecutionJob, resumeJobId } from '@flowforge/server-common';
+import { executionRoom, type ServerToClientEvents, workspaceRoom } from '@flowforge/shared-types';
+import type { Emitter } from '@socket.io/redis-emitter';
 import type { Clock, EngineEvent, EventPublisher, ResumeScheduler } from '@flowforge/workflow-core';
 import type { Queue } from 'bullmq';
-import type { Redis } from 'ioredis';
 
 /** Maximum log rows per execution (schema doc §8.3); one final row says the limit was hit. */
 export const MAX_LOG_ROWS = 1000;
@@ -25,22 +26,61 @@ export const systemClock: Clock = {
 };
 
 /**
- * Saves `execution:log` events as log rows, then publishes every event on Redis for the
- * API's real-time gateway (Phase 11). Events come after the state they describe is saved (§6).
+ * Saves `execution:log` events as log rows, then emits every event to Socket.IO rooms through
+ * the Redis emitter, which reaches every API instance (execution-engine.md §6). Events come
+ * after the state they describe is saved, so a client that missed some can reload over REST.
  */
 export class WorkerEventPublisher implements EventPublisher {
   private readonly logCounts = new Map<string, number>();
+  private readonly owners = new Map<string, { workspaceId: string; workflowId: string }>();
 
   constructor(
     private readonly prisma: PrismaClient,
-    private readonly redis: Redis,
+    private readonly emitter: Emitter<ServerToClientEvents>,
   ) {}
 
   async publish(event: EngineEvent): Promise<void> {
     if (event.type === 'execution:log') await this.saveLog(event);
-    if (event.type === 'execution:updated' && event.finishedAt)
-      this.logCounts.delete(event.executionId);
-    await this.redis.publish(EVENTS_CHANNEL, JSON.stringify(event));
+    const room = executionRoom(event.executionId);
+    try {
+      if (event.type === 'execution:updated') {
+        const owner = await this.ownerOf(event.executionId);
+        if (event.finishedAt) {
+          this.logCounts.delete(event.executionId);
+          this.owners.delete(event.executionId);
+        }
+        this.emitter.to([room, workspaceRoom(owner.workspaceId)]).emit('execution:updated', {
+          ...owner,
+          executionId: event.executionId,
+          status: event.status,
+          seq: event.seq,
+          startedAt: event.startedAt?.toISOString(),
+          finishedAt: event.finishedAt?.toISOString(),
+        });
+      } else if (event.type === 'node:updated') {
+        const { type: _type, ...payload } = event;
+        this.emitter.to(room).emit('node:updated', payload);
+      } else {
+        const { type: _type, ...payload } = event;
+        this.emitter
+          .to(room)
+          .emit('execution:log', { ...payload, createdAt: new Date().toISOString() });
+      }
+    } catch {
+      // Live updates are best effort: the saved state is the truth and clients resync over REST.
+    }
+  }
+
+  private async ownerOf(executionId: string) {
+    let owner = this.owners.get(executionId);
+    if (!owner) {
+      owner = await this.prisma.execution.findUniqueOrThrow({
+        where: { id: executionId },
+        select: { workspaceId: true, workflowId: true },
+      });
+      this.owners.set(executionId, owner);
+    }
+    return owner;
   }
 
   private async saveLog(event: Extract<EngineEvent, { type: 'execution:log' }>): Promise<void> {

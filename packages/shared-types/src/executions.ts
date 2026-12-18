@@ -164,3 +164,28 @@ export interface ExecutionLogItem {
   data: unknown;
   createdAt: string;
 }
+
+/** S1 `GET {ws}/stats`. */
+export const statsQuerySchema = z.object({
+  range: z.enum(['24h', '7d', '30d']).default('7d'),
+});
+export type StatsQuery = z.infer<typeof statsQuerySchema>;
+
+export interface WorkspaceStats {
+  range: StatsQuery['range'];
+  totals: {
+    executions: number;
+    success: number;
+    failed: number;
+    cancelled: number;
+    /** SUCCESS / (SUCCESS + FAILED + CANCELLED); null before anything finished. */
+    successRate: number | null;
+  };
+  /** One entry per UTC day in the range, oldest first, days without runs included. */
+  byDay: { date: string; success: number; failed: number }[];
+  avgDurationMs: number | null;
+  activeWorkflows: number;
+  topFailingWorkflows: { workflowId: string; name: string; failures: number }[];
+  /** Whole system, for awareness only. */
+  queue: { waiting: number; active: number; delayed: number };
+}

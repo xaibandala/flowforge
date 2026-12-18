@@ -41,8 +41,13 @@ export function resumeJobId(executionId: string, resumeAt: Date): string {
 
 /** Pub/sub channel: the API asks the worker holding a RUNNING execution to stop it. */
 export const CANCEL_CHANNEL = 'ff:executions:cancel';
-/** Pub/sub channel for engine events (`execution:updated`, `node:updated`, `execution:log`). */
-export const EVENTS_CHANNEL = 'ff:executions:events';
+/**
+ * Redis key prefix of the Socket.IO adapter (API) and emitter (worker). Both must agree;
+ * it follows `QUEUE_PREFIX` so separate environments sharing one Redis stay apart.
+ */
+export function realtimeKey(queuePrefix: string): string {
+  return `${queuePrefix}:io`;
+}
 
 /**
  * The BullMQ lock must outlast the longest node (5 min timeout) so a slow node is not

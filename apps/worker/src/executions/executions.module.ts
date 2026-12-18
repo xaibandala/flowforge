@@ -2,10 +2,13 @@ import { Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { PrismaClient } from '@flowforge/database';
 import { createBuiltInRegistry } from '@flowforge/nodes/executors';
 import type { SafeHttpClient } from '@flowforge/node-sdk';
+import { type Env, realtimeKey } from '@flowforge/server-common';
 import { WorkflowEngine } from '@flowforge/workflow-core';
+import { Emitter } from '@socket.io/redis-emitter';
 import type { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { NodeSafeHttpClient } from '../adapters/safe-http/index.js';
+import { ENV } from '../infrastructure.module.js';
 import { QueueResumeScheduler, systemClock, WorkerEventPublisher } from './adapters.js';
 import {
   DEFAULT_TIMINGS,
@@ -27,11 +30,20 @@ export const SAFE_HTTP_CLIENT = Symbol('SAFE_HTTP_CLIENT');
     { provide: SAFE_HTTP_CLIENT, useFactory: () => new NodeSafeHttpClient() },
     {
       provide: WORKFLOW_ENGINE,
-      inject: [PrismaClient, Redis, EXECUTIONS_QUEUE, SAFE_HTTP_CLIENT],
-      useFactory: (prisma: PrismaClient, redis: Redis, queue: Queue, http: SafeHttpClient) =>
+      inject: [PrismaClient, Redis, EXECUTIONS_QUEUE, SAFE_HTTP_CLIENT, ENV],
+      useFactory: (
+        prisma: PrismaClient,
+        redis: Redis,
+        queue: Queue,
+        http: SafeHttpClient,
+        env: Env,
+      ) =>
         new WorkflowEngine({
           store: new PrismaExecutionStore(prisma),
-          events: new WorkerEventPublisher(prisma, redis),
+          events: new WorkerEventPublisher(
+            prisma,
+            new Emitter(redis, { key: realtimeKey(env.QUEUE_PREFIX) }),
+          ),
           registry: createBuiltInRegistry(),
           clock: systemClock,
           scheduler: new QueueResumeScheduler(queue),

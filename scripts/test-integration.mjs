@@ -29,6 +29,7 @@ for (const args of [
     'test/executions.integration.test.ts',
     'test/webhooks.integration.test.ts',
     'test/schedules.integration.test.ts',
+    'test/realtime.integration.test.ts',
   ],
   [
     '--filter',

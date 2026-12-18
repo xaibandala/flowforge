@@ -15,6 +15,7 @@ import { AppException } from '../../common/errors/app-exception.js';
 import type { RequestContext } from '../../common/http/request-context.js';
 import type { WorkspaceMembership } from '../../common/workspaces/workspace-access.guard.js';
 import { AuditService } from '../audit/audit.service.js';
+import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { toMemberDto } from './workspace.mapper.js';
 
 @Injectable()
@@ -22,6 +23,7 @@ export class MembersService {
   constructor(
     @Inject(PrismaClient) private readonly prisma: PrismaClient,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(RealtimeGateway) private readonly realtime: RealtimeGateway,
   ) {}
 
   /** M1 */
@@ -131,6 +133,7 @@ export class MembersService {
         tx,
       );
     });
+    await this.realtime.removeFromWorkspace(target.userId, membership.workspaceId);
   }
 
   private async findMember(workspaceId: string, memberId: string) {

@@ -4,7 +4,7 @@ Updated after every phase and significant change (development.md §15).
 
 ## Current status
 
-**Phases 2 to 9 are merged into `main` (fast-forward, 2026-12-18; `main` at `679870d`). Phase 10 is complete on `phase-10/schedules`, pending merge. Next: Phase 11 (execution history and real-time monitoring).**
+**Phases 2 to 9 are merged into `main` (2026-12-18). Phase 10 is complete on `phase-10/schedules`; Phase 11 (MVP, milestone M4) is complete on `phase-11/monitoring`, stacked on Phase 10. Next: Phase 12 (credentials and integrations).**
 
 ## Planning (STEPS 1–9)
 
@@ -24,7 +24,7 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 | 8 Background jobs                   | Not started |
 | 9 Webhook triggers                  | Done        |
 | 10 Scheduled workflows              | Done        |
-| 11 History and real-time monitoring | Not started |
+| 11 History and real-time monitoring | Done        |
 | 12 Credentials and integrations     | Not started |
 | 13 Security hardening               | Not started |
 | 14 Automated testing                | Not started |
@@ -246,9 +246,29 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 
 - The "fires once per minute with two workers" criterion is tested by promoting the pending occurrence instead of waiting a real minute.
 
+## Phase 11 summary (MVP)
+
+**Built**
+
+- Socket.IO gateway in the API with the Redis adapter: access-token handshake, `workspace:join` and `execution:join` with the same membership and permission checks as REST, `eventSeq` in the join ack, and immediate removal from rooms when a member is removed (M3).
+- Worker publishes engine events with the Redis emitter (replacing the Phase 8 pub/sub channel), adding `workspaceId` and `workflowId` to `execution:updated`.
+- S1 `GET {ws}/stats`: totals, success rate, runs per UTC day, average duration, active workflows, top failing workflows, queue counts.
+- Web: shared socket client that re-sends a fresh token on reconnect; `useLiveExecution` (E2 snapshot + seq-ordered events, re-join and reload on reconnect, polling only while offline); live canvas statuses and logs in the editor's run panel; execution history page (filters, cursor pagination with Load more, live refresh); execution details page (graph with statuses, node input/output, logs, retry/cancel); dashboard with stats and a Recharts chart.
+- README updated with the MVP features (Phase DoD).
+
+**Verified locally**
+
+- Integration (3 tests): no or bad token → `UNAUTHENTICATED`; joins refused outside the workspace and for another workspace's execution; events from the worker's emitter reach members once and not outsiders; a removed member receives nothing more and cannot rejoin; S1 totals, rates, averages, days and validation.
+- Component and unit tests: the run panel follows a run through socket events (stale events ignored, no extra requests), the event reducer, and the history page's filters and pagination.
+
+**Deviations**
+
+- No e2e tests and no screenshots (no browser testing in this project); README notes that screenshots come with Phase 16.
+- The 1,000+ execution criterion is covered by cursor pagination over the `(workspace_id, created_at)` index rather than a browser run.
+
 ## Open items
 
-- `phase-10/schedules` is pushed but not merged into `main`.
+- `phase-10/schedules` and `phase-11/monitoring` are pushed but not merged; merge them into `main` in that order.
 - Confirm CI passes on GitHub after the Phase 1 push.
 - The first two commits still list a co-author; rewriting them is up to the repository owner.
 - Phase 8: extract the infrastructure module duplicated between `api` and `worker` once both use Prisma and BullMQ.

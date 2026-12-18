@@ -2,13 +2,21 @@
 
 A visual workflow automation platform, in the spirit of n8n, Zapier and Make. Users build workflows by connecting nodes on a canvas. The backend validates, queues, runs and records them.
 
-> **Status: Phase 2 implemented locally.** Project setup, account authentication and workspace management are available. Workflow CRUD, the visual editor and execution features remain planned. See [progress](docs/development/progress.md) and [development.md](development.md).
+> **Status: MVP complete (Phases 1–11).** Build, validate, publish and run workflows from the editor, webhooks or schedules, and watch them live. Credentials, security hardening, deployment and the final portfolio docs are next. See [progress](docs/development/progress.md).
 
-## Available now
+## Available now (MVP)
 
-Register and verify an account, sign in, recover or change a password, edit your profile, switch workspaces, invite teammates and manage roles. Sessions use rotating refresh cookies, workspace access is checked on every request, and security actions are audited.
+- **Accounts and workspaces**: register, verify, sign in, recover passwords, invite teammates, and manage roles (Owner, Admin, Editor, Viewer). Rotating refresh cookies; workspace access checked on every request; security actions audited.
+- **Workflows**: list, search, tag, duplicate, archive; drafts with optimistic concurrency; immutable published versions with restore.
+- **Visual editor**: React Flow canvas with a node palette, configuration forms, undo/redo, auto-layout, and validation shown on the canvas.
+- **Execution engine and nodes**: DAG execution with branching (IF/Switch), Merge, Delay (pausing runs that resume later), retries, timeouts, cancellation and error handlers; HTTP Request (SSRF-safe), Transform, Set Variables, JSON Parser, Log and more.
+- **Background processing**: BullMQ queues and a separate worker; runs survive restarts through reconciliation.
+- **Triggers**: manual and test runs, signed webhooks (HMAC, replay window, idempotency keys), and cron schedules with time zones that fire once per occurrence across workers.
+- **Real-time monitoring**: node statuses update live on the canvas over Socket.IO; live logs; execution history with filters and cursor pagination; execution details with node input/output, retry and cancel; a dashboard with run statistics and charts.
 
-## What it will do
+Screenshots will be added with the portfolio documentation (Phase 16).
+
+## What it does
 
 - **Visual workflow builder**: drag, connect and configure nodes on a React Flow canvas, with undo/redo, auto-layout and live execution visualization.
 - **Triggers**: manual, webhook (signature-verified) and scheduled (cron).

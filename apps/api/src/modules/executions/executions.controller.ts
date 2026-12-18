@@ -17,6 +17,8 @@ import {
   type ExecuteWorkflowRequest,
   type ListExecutionLogsQuery,
   type ListExecutionsQuery,
+  statsQuerySchema,
+  type StatsQuery,
 } from '@flowforge/shared-types';
 import {
   CurrentMembership,
@@ -25,6 +27,7 @@ import {
 } from '../../common/workspaces/workspace-access.guard.js';
 import { ApiZodBody } from '../../common/validation/api-zod-body.decorator.js';
 import { ZodValidationPipe } from '../../common/validation/zod-validation.pipe.js';
+import { StatsService } from './stats.service.js';
 import { ExecutionsService } from './executions.service.js';
 
 @ApiTags('executions')
@@ -106,5 +109,20 @@ export class ExecutionsController {
   @RequirePermission('executions.run')
   retry(@CurrentMembership() member: WorkspaceMembership, @Param('executionId') id: string) {
     return this.executions.retry(member, id);
+  }
+}
+
+/** S1 */
+@Controller('workspaces/:workspaceId/stats')
+export class StatsController {
+  constructor(@Inject(StatsService) private readonly stats: StatsService) {}
+
+  @Get()
+  @RequirePermission('executions.read')
+  async get(
+    @CurrentMembership() member: WorkspaceMembership,
+    @Query(new ZodValidationPipe(statsQuerySchema)) query: StatsQuery,
+  ) {
+    return { data: await this.stats.get(member.workspaceId, query) };
   }
 }

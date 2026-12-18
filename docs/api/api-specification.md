@@ -474,4 +474,5 @@ Credential object: `{ id, name, type, createdBy, lastUsedAt, createdAt, updatedA
   - `execution:join { workspaceId, executionId }` → ack `{ ok, eventSeq }` (needs `executions.read`)
   - `execution:leave { executionId }`
 - Server → client events and payloads: see [execution-engine.md §6](../engine/execution-engine.md).
-- Membership changes (M3) remove the user's sockets from that workspace's rooms immediately.
+- Membership changes (M3) remove the user's sockets from that workspace's rooms immediately, on every API instance (each socket is also in `user:{userId}`).
+- Join acks for a workspace or execution the user cannot see are `{ ok: false, code: 'NOT_FOUND' }`, as REST answers 404.

@@ -1,14 +1,19 @@
 import { Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { AuthModule } from '../auth/auth.module.js';
-import { ExecutionsController, WorkflowRunsController } from './executions.controller.js';
+import {
+  ExecutionsController,
+  StatsController,
+  WorkflowRunsController,
+} from './executions.controller.js';
+import { StatsService } from './stats.service.js';
 import { ExecutionsService } from './executions.service.js';
 import { EXECUTIONS_QUEUE, executionsQueueProvider } from './queue.provider.js';
 
 @Module({
   imports: [AuthModule],
-  controllers: [WorkflowRunsController, ExecutionsController],
-  providers: [executionsQueueProvider, ExecutionsService],
+  controllers: [WorkflowRunsController, ExecutionsController, StatsController],
+  providers: [executionsQueueProvider, ExecutionsService, StatsService],
   exports: [EXECUTIONS_QUEUE, ExecutionsService],
 })
 export class ExecutionsModule implements OnApplicationShutdown {

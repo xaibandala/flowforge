@@ -1,14 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import {
-  type ExecutionDetails,
-  FINISHED_EXECUTION_STATUSES,
-  type NodeExecutionStatusName,
-} from '@flowforge/shared-types';
+import { Link } from 'react-router';
+import { FINISHED_EXECUTION_STATUSES, type NodeExecutionStatusName } from '@flowforge/shared-types';
 import { ApiRequestError, api } from '@/lib/api';
-
-/** Polling interval until real-time events arrive in Phase 11. */
-export const RUN_POLL_MS = 1000;
+import { LogList } from '@/features/executions/log-list';
+import { useLiveExecution } from '@/features/executions/use-live-execution';
 
 interface RunPanelProps {
   workspaceId: string;
@@ -22,8 +17,8 @@ interface RunPanelProps {
 }
 
 /**
- * Starts manual and test runs (F13), shows the run's progress by polling E2, and offers
- * cancel (E5) and retry (E6).
+ * Starts manual and test runs (F13), follows the run live over Socket.IO (node statuses on the
+ * canvas, logs below), and offers cancel (E5) and retry (E6).
  */
 export function RunPanel({
   workspaceId,
@@ -38,15 +33,7 @@ export function RunPanel({
   const [starting, setStarting] = useState(false);
   const [message, setMessage] = useState('');
 
-  const run = useQuery({
-    queryKey: ['execution', workspaceId, executionId],
-    queryFn: () => api<{ data: ExecutionDetails }>(`${base}/executions/${executionId}`),
-    enabled: !!executionId,
-    refetchInterval: (query) => {
-      const status = query.state.data?.data.status;
-      return status && FINISHED_EXECUTION_STATUSES.includes(status) ? false : RUN_POLL_MS;
-    },
-  });
+  const { execution: run, logs, connected } = useLiveExecution(workspaceId, executionId);
   const execution = run.data?.data;
   const finished = !!execution && FINISHED_EXECUTION_STATUSES.includes(execution.status);
 
@@ -163,6 +150,14 @@ export function RunPanel({
           {execution.errorCode}: {execution.errorMessage}
         </p>
       )}
+      {executionId && (
+        <p className="text-xs text-muted-foreground">
+          {connected ? 'Live' : 'Reconnecting… (checking every few seconds)'} ·{' '}
+          <Link to={`/executions/${executionId}`} className="underline">
+            Open details
+          </Link>
+        </p>
+      )}
       {failedNodes.length > 0 && (
         <ul className="space-y-1 text-sm">
           {failedNodes.map((node) => (
@@ -175,6 +170,12 @@ export function RunPanel({
             </li>
           ))}
         </ul>
+      )}
+      {executionId && (
+        <details open className="text-sm">
+          <summary className="cursor-pointer font-medium">Logs ({logs.length})</summary>
+          <LogList logs={logs} graph={execution?.graph} className="mt-2 max-h-56" />
+        </details>
       )}
     </section>
   );

@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { ENV } from '../src/infrastructure/infrastructure.module.js';
+import { RealtimeGateway } from '../src/modules/realtime/realtime.gateway.js';
 
 const env = parseEnv({
   NODE_ENV: 'test',
@@ -49,6 +50,9 @@ async function createApp(options: { mysqlUp: boolean; redisUp: boolean }) {
     .useValue(prisma)
     .overrideProvider(Redis)
     .useValue(redis)
+    // The Socket.IO gateway needs a real Redis; covered by realtime.integration.test.ts.
+    .overrideProvider(RealtimeGateway)
+    .useValue({ removeFromWorkspace: async () => undefined })
     .compile();
   app = moduleRef.createNestApplication();
   configureApp(app, env);

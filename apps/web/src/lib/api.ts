@@ -58,6 +58,17 @@ export function refreshAccessToken(): Promise<void> {
   return refreshPending;
 }
 
+/** The current access token, refreshing it first when there is none (Socket.IO handshake). */
+export async function getAccessToken(): Promise<string | undefined> {
+  if (!accessToken) await refreshAccessToken();
+  return accessToken;
+}
+
+/** Drops the token so the next request or handshake refreshes it. */
+export function forgetAccessToken() {
+  accessToken = undefined;
+}
+
 interface RequestOptions {
   method?: string;
   body?: unknown;

@@ -51,6 +51,19 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            path: 'executions',
+            lazy: async () => ({
+              Component: (await import('@/features/executions/executions-page')).ExecutionsPage,
+            }),
+          },
+          {
+            path: 'executions/:executionId',
+            lazy: async () => ({
+              Component: (await import('@/features/executions/execution-details-page'))
+                .ExecutionDetailsPage,
+            }),
+          },
+          {
             path: 'settings',
             lazy: async () => ({
               Component: (await import('@/features/settings/settings-page')).SettingsPage,

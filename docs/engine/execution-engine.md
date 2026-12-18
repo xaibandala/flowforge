@@ -335,13 +335,15 @@ stateDiagram-v2
 
 Published by the worker after each state change is saved (never before), each with an increasing `seq` from `executions.event_seq`:
 
-| Event               | Room                               | Payload                                                                    |
-| ------------------- | ---------------------------------- | -------------------------------------------------------------------------- |
-| `execution:updated` | `workspace:{id}`, `execution:{id}` | `{ executionId, status, seq, startedAt, finishedAt }`                      |
-| `node:updated`      | `execution:{id}`                   | `{ executionId, nodeId, status, attempt, durationMs, outputPreview, seq }` |
-| `execution:log`     | `execution:{id}`                   | `{ executionId, nodeId, level, message, seq }`                             |
+| Event               | Room                               | Payload                                                                        |
+| ------------------- | ---------------------------------- | ------------------------------------------------------------------------------ |
+| `execution:updated` | `workspace:{id}`, `execution:{id}` | `{ workspaceId, workflowId, executionId, status, seq, startedAt, finishedAt }` |
+| `node:updated`      | `execution:{id}`                   | `{ executionId, nodeId, status, attempt, durationMs, outputPreview, seq }`     |
+| `execution:log`     | `execution:{id}`                   | `{ executionId, nodeId, level, message, seq, createdAt }`                      |
 
 `outputPreview` is cut to 2 KB; the full output is loaded over REST when the user opens the node.
+
+**Implementation (Phase 11).** The worker emits with `@socket.io/redis-emitter`; each API instance runs Socket.IO with `@socket.io/redis-adapter`, so an event reaches sockets on every instance. Both use the Redis key `{QUEUE_PREFIX}:io` (`realtimeKey` in server-common). Emitting is best effort: a lost event only delays the screen, because clients reload E2 on (re)connect and when a run finishes, and ignore events whose `seq` is not above the snapshot's `eventSeq` (`apps/web/src/features/executions/live-state.ts`). Payload types: `packages/shared-types/src/realtime.ts`.
 
 ---
 
