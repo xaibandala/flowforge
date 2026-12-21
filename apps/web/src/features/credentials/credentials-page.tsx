@@ -7,6 +7,7 @@ import {
   type CredentialTestResponse,
   type OffsetPage,
 } from '@flowforge/shared-types';
+import { Plus } from 'lucide-react';
 import { actionClass } from '@/components/common/forms';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { ApiRequestError, api } from '@/lib/api';
@@ -71,6 +72,7 @@ export function CredentialsPage() {
         </div>
         {canWrite && (
           <button type="button" className={actionClass} onClick={() => setDialog({})}>
+            <Plus className="size-4" aria-hidden />
             Add credential
           </button>
         )}

@@ -65,7 +65,7 @@ export function AppShell() {
             <select
               value={workspace?.id ?? ''}
               onChange={(event) => select(event.target.value)}
-              className="h-9 max-w-56 min-w-0 cursor-pointer appearance-none truncate rounded-md border bg-background py-1 pr-8 pl-3 text-sm font-medium shadow-xs outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="workspace-select h-9 max-w-56 min-w-0 cursor-pointer truncate rounded-md border bg-background py-1 pr-8 pl-3 text-sm font-medium shadow-xs outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {session?.workspaces.map((item) => (
                 <option key={item.id} value={item.id}>
