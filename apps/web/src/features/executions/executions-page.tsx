@@ -17,6 +17,7 @@ import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { api } from '@/lib/api';
 import { formatDuration, StatusBadge } from './status-badge';
 import { useWorkspaceLive } from './use-live-execution';
+import { ListSkeleton } from '@/components/ui/skeleton';
 
 export const HISTORY_PAGE_SIZE = 50;
 
@@ -150,7 +151,7 @@ export function ExecutionsPage() {
           Could not load executions.
         </p>
       ) : history.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading executions…</p>
+        <ListSkeleton label="Loading executions…" rows={8} />
       ) : rows.length === 0 ? (
         <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
           No executions match these filters.

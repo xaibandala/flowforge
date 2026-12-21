@@ -11,6 +11,7 @@ import { actionClass } from '@/components/common/forms';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { ApiRequestError, api } from '@/lib/api';
 import { CredentialDialog } from './credential-form';
+import { ListSkeleton } from '@/components/ui/skeleton';
 
 const PAGE_SIZE = 20;
 
@@ -82,6 +83,7 @@ export function CredentialsPage() {
           Could not load credentials.
         </p>
       )}
+      {list.isPending && <ListSkeleton label="Loading credentials..." rows={3} />}
       {list.isSuccess && total === 0 && (
         <p className="rounded-lg border bg-card p-6 text-muted-foreground">
           No credentials yet. Add one to use SMTP or authenticated HTTP requests in workflows.

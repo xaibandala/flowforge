@@ -1,12 +1,48 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Copy, Pencil, Search, Tags, Trash2, X } from 'lucide-react';
 import { hasPermission, type OffsetPage } from '@flowforge/shared-types';
-import { ActionForm, Field, actionClass, controlClass } from '@/components/common/forms';
+import { controlClass } from '@/components/common/forms';
+import { Button } from '@/components/ui/button';
+import { ListSkeleton } from '@/components/ui/skeleton';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { api } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import type { Tag, WorkflowSummary } from './types';
 import { CreateWorkflowDialog } from './create-workflow-dialog';
+
+const selectClass = cn(controlClass, 'w-full md:w-44');
+
+const STATUS_TONE: Record<WorkflowSummary['status'], string> = {
+  ACTIVE: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
+  INACTIVE: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
+  DRAFT: 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200',
+  ARCHIVED: 'bg-muted text-muted-foreground',
+};
+
+function WorkflowStatus({ workflow }: { workflow: WorkflowSummary }) {
+  const status = workflow.status;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={cn('rounded px-2 py-0.5 text-xs font-medium', STATUS_TONE[status])}>
+        {status.charAt(0) + status.slice(1).toLowerCase()}
+      </span>
+      {workflow.hasUnpublishedChanges && (
+        <span className="text-xs text-muted-foreground">Unpublished changes</span>
+      )}
+    </span>
+  );
+}
+
+function TagChip({ tag }: { tag: Tag }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs">
+      <span className="size-2 rounded-full" style={{ backgroundColor: tag.color }} aria-hidden />
+      {tag.name}
+    </span>
+  );
+}
 
 export function WorkflowsPage() {
   const { workspace } = useWorkspace();
@@ -18,7 +54,7 @@ export function WorkflowsPage() {
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [editingTagId, setEditingTagId] = useState<string | null>(null);
+  const [showTags, setShowTags] = useState(false);
   const base = '/workspaces/' + workspace?.id;
   const canWrite = !!workspace && hasPermission(workspace.role, 'workflows.write');
   const tags = useQuery({
@@ -26,7 +62,6 @@ export function WorkflowsPage() {
     queryFn: () => api<{ data: Tag[] }>(base + '/tags'),
     enabled: !!workspace,
   });
-  const editingTag = tags.data?.data.find((tag) => tag.id === editingTagId);
   const workflows = useQuery({
     queryKey: ['workflows', workspace?.id, page, search, status, tagId],
     queryFn: () => {
@@ -37,6 +72,10 @@ export function WorkflowsPage() {
     },
     enabled: !!workspace,
   });
+  const filtered = !!(search || status || tagId);
+  const meta = workflows.data?.meta;
+  const pages = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
+
   async function refresh() {
     await queries.invalidateQueries({ queryKey: ['workflows', workspace?.id] });
     await queries.invalidateQueries({ queryKey: ['tags', workspace?.id] });
@@ -55,11 +94,12 @@ export function WorkflowsPage() {
       setBusy(false);
     }
   }
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 id="workflows-heading" className="text-2xl font-semibold">
+          <h1 id="workflows-heading" className="text-2xl font-semibold tracking-tight">
             Workflows
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -67,42 +107,48 @@ export function WorkflowsPage() {
           </p>
         </div>
         {canWrite && (
-          <CreateWorkflowDialog
-            base={base}
-            tags={tags.data?.data ?? []}
-            onCreated={async (id) => {
-              await refresh();
-              void navigate('/workflows/' + id);
-            }}
-          />
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              className="h-10"
+              aria-expanded={showTags}
+              aria-controls="tags-panel"
+              onClick={() => setShowTags(!showTags)}
+            >
+              <Tags aria-hidden />
+              Manage tags
+            </Button>
+            <CreateWorkflowDialog
+              base={base}
+              tags={tags.data?.data ?? []}
+              onCreated={async (id) => {
+                await refresh();
+                void navigate('/workflows/' + id);
+              }}
+            />
+          </div>
         )}
       </div>
-      {canWrite && (
-        <div className="max-w-xl">
-          <ActionForm
-            title="Create tag"
-            action={'/api/v1' + base + '/tags'}
-            submitLabel="Create tag"
-            onSubmit={async (data, form) => {
-              await api(base + '/tags', {
-                method: 'POST',
-                body: { name: data.get('name'), color: data.get('color') },
-              });
-              form.reset();
-              await refresh();
-            }}
-          >
-            <Field label="Tag name" name="name" required maxLength={50} />
-            <Field label="Color" name="color" type="color" defaultValue="#6366f1" required />
-          </ActionForm>
-        </div>
+
+      {canWrite && showTags && (
+        <TagsPanel
+          base={base}
+          tags={tags.data?.data ?? []}
+          busy={busy}
+          onChanged={refresh}
+          onDelete={(tag) =>
+            void act(() => api(base + '/tags/' + tag.id, { method: 'DELETE' }), 'Tag deleted.')
+          }
+          onClose={() => setShowTags(false)}
+        />
       )}
+
       <search>
         <form
           method="get"
           action="/workflows"
           aria-label="Find workflows"
-          className="grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-[minmax(12rem,1fr)_auto_auto_auto] md:items-end"
+          className="flex flex-col gap-2 md:flex-row md:items-center"
           onSubmit={(event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
@@ -112,16 +158,24 @@ export function WorkflowsPage() {
             setPage(1);
           }}
         >
-          <Field
-            label="Search by name"
-            name="search"
-            type="search"
-            defaultValue={search}
-            maxLength={100}
-          />
-          <label className="block text-sm font-medium">
-            Status
-            <select name="status" defaultValue={status} className={controlClass}>
+          <label className="relative flex-1">
+            <span className="sr-only">Search by name</span>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <input
+              name="search"
+              type="search"
+              defaultValue={search}
+              maxLength={100}
+              placeholder="Search by name"
+              className={cn(controlClass, 'pl-9')}
+            />
+          </label>
+          <label>
+            <span className="sr-only">Status</span>
+            <select name="status" defaultValue={status} className={selectClass}>
               <option value="">Current workflows</option>
               <option value="DRAFT">Draft</option>
               <option value="INACTIVE">Inactive</option>
@@ -129,9 +183,9 @@ export function WorkflowsPage() {
               <option value="ARCHIVED">Archived</option>
             </select>
           </label>
-          <label className="block text-sm font-medium">
-            Tag
-            <select name="tagId" defaultValue={tagId} className={controlClass}>
+          <label>
+            <span className="sr-only">Tag</span>
+            <select name="tagId" defaultValue={tagId} className={selectClass}>
               <option value="">All tags</option>
               {tags.data?.data.map((tag) => (
                 <option key={tag.id} value={tag.id}>
@@ -140,21 +194,22 @@ export function WorkflowsPage() {
               ))}
             </select>
           </label>
-          <button type="submit" className={actionClass}>
+          <Button type="submit" variant="outline" className="h-10">
             Apply filters
-          </button>
+          </Button>
         </form>
       </search>
-      <p role="status" className="text-sm">
+
+      <p role="status" className={notice ? 'text-sm' : 'sr-only'}>
         {notice}
       </p>
-      {workflows.isPending && <p role="status">Loading workflows...</p>}
+      {workflows.isPending && <ListSkeleton label="Loading workflows..." />}
       {workflows.error && (
         <p role="alert" className="text-destructive">
           {workflows.error.message}
         </p>
       )}
-      {workflows.data && (
+      {workflows.data && meta && (
         <section className="space-y-3" aria-labelledby="workflows-heading">
           <div
             className="max-w-full overflow-x-auto rounded-lg border bg-card"
@@ -163,44 +218,61 @@ export function WorkflowsPage() {
             tabIndex={0}
           >
             <table className="w-full min-w-[42rem] text-left text-sm">
-              <thead className="sticky top-0 bg-card">
+              <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
                 <tr>
-                  <th scope="col" className="p-3">
+                  <th scope="col" className="px-4 py-2.5 font-medium">
                     Name
                   </th>
-                  <th scope="col" className="p-3">
+                  <th scope="col" className="px-4 py-2.5 font-medium">
                     Status
                   </th>
-                  <th scope="col" className="p-3">
+                  <th scope="col" className="px-4 py-2.5 font-medium">
                     Tags
                   </th>
-                  <th scope="col" className="p-3">
+                  <th scope="col" className="px-4 py-2.5 font-medium">
                     Updated
                   </th>
-                  <th scope="col" className="p-3">
-                    Actions
+                  <th scope="col" className="px-4 py-2.5 text-right font-medium">
+                    <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {workflows.data.data.map((workflow) => (
-                  <tr key={workflow.id} className="border-t">
-                    <th scope="row" className="p-3 font-medium">
-                      <Link className="underline" to={'/workflows/' + workflow.id}>
+                  <tr key={workflow.id} className="border-t first:border-t-0 hover:bg-muted/40">
+                    <th scope="row" className="px-4 py-3 font-medium">
+                      <Link className="hover:underline" to={'/workflows/' + workflow.id}>
                         {workflow.name}
                       </Link>
+                      {workflow.description && (
+                        <p className="max-w-md truncate text-xs font-normal text-muted-foreground">
+                          {workflow.description}
+                        </p>
+                      )}
                     </th>
-                    <td className="p-3">{workflow.status}</td>
-                    <td className="p-3">
-                      {workflow.tags.map((tag) => tag.name).join(', ') || '—'}
+                    <td className="px-4 py-3">
+                      <WorkflowStatus workflow={workflow} />
                     </td>
-                    <td className="p-3">{new Date(workflow.updatedAt).toLocaleDateString()}</td>
-                    <td className="p-3">
+                    <td className="px-4 py-3">
+                      {workflow.tags.length ? (
+                        <span className="flex flex-wrap gap-1">
+                          {workflow.tags.map((tag) => (
+                            <TagChip key={tag.id} tag={tag} />
+                          ))}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {new Date(workflow.updatedAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3 text-right">
                       {canWrite && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           disabled={busy}
-                          className="min-h-12 underline disabled:opacity-50"
                           onClick={() =>
                             void act(
                               () =>
@@ -212,119 +284,193 @@ export function WorkflowsPage() {
                             )
                           }
                         >
+                          <Copy aria-hidden />
                           Duplicate
-                        </button>
+                        </Button>
                       )}
                     </td>
                   </tr>
                 ))}
+                {meta.total === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">
+                      {filtered
+                        ? 'No workflows match these filters.'
+                        : canWrite
+                          ? 'No workflows yet. Create one to get started.'
+                          : 'No workflows yet.'}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
-          {workflows.data.meta.total === 0 && <p>No workflows match these filters.</p>}
-          <div className="flex items-center gap-3 text-sm">
-            <button
-              type="button"
-              className="min-h-12 rounded border px-3 disabled:opacity-50"
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
+          {pages > 1 && (
+            <nav
+              aria-label="Pagination"
+              className="flex items-center justify-between gap-3 text-sm text-muted-foreground"
             >
-              Previous
-            </button>
-            <span>
-              Page {page} of{' '}
-              {Math.max(1, Math.ceil(workflows.data.meta.total / workflows.data.meta.pageSize))}
-            </span>
-            <button
-              type="button"
-              className="min-h-12 rounded border px-3 disabled:opacity-50"
-              disabled={page * workflows.data.meta.pageSize >= workflows.data.meta.total}
-              onClick={() => setPage(page + 1)}
-            >
-              Next
-            </button>
-          </div>
-        </section>
-      )}
-      {canWrite && !!tags.data?.data.length && (
-        <section aria-labelledby="tags-heading" className="space-y-2">
-          <h2 id="tags-heading" className="text-lg font-semibold">
-            Tags
-          </h2>
-          <ul className="flex flex-wrap gap-2">
-            {tags.data.data.map((tag) => (
-              <li key={tag.id} className="flex items-center gap-2 rounded border px-3 py-2">
-                <span
-                  className="size-3 rounded-full"
-                  style={{ backgroundColor: tag.color }}
-                  aria-hidden
-                />
-                {tag.name}
-                <button
-                  type="button"
-                  className="min-h-10 underline"
-                  onClick={() => setEditingTagId(tag.id)}
+              <span>
+                Page {page} of {pages}
+              </span>
+              <span className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage(page - 1)}
                 >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="min-h-10 underline"
-                  disabled={busy}
-                  onClick={() =>
-                    void act(
-                      () => api(base + '/tags/' + tag.id, { method: 'DELETE' }),
-                      'Tag deleted.',
-                    )
-                  }
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= pages}
+                  onClick={() => setPage(page + 1)}
                 >
-                  Delete
-                </button>
-              </li>
-            ))}
-          </ul>
-          {editingTag && (
-            <div className="max-w-xl">
-              <ActionForm
-                key={editingTag.id}
-                title={'Edit tag ' + editingTag.name}
-                action={'/api/v1' + base + '/tags/' + editingTag.id}
-                submitLabel="Save tag"
-                onSubmit={async (data) => {
-                  await api(base + '/tags/' + editingTag.id, {
-                    method: 'PATCH',
-                    body: { name: data.get('name'), color: data.get('color') },
-                  });
-                  await refresh();
-                  setEditingTagId(null);
-                }}
-              >
-                <Field
-                  label="Tag name"
-                  name="name"
-                  defaultValue={editingTag.name}
-                  required
-                  maxLength={50}
-                />
-                <Field
-                  label="Color"
-                  name="color"
-                  type="color"
-                  defaultValue={editingTag.color}
-                  required
-                />
-                <button
-                  type="button"
-                  className="min-h-12 underline"
-                  onClick={() => setEditingTagId(null)}
-                >
-                  Cancel editing
-                </button>
-              </ActionForm>
-            </div>
+                  Next
+                </Button>
+              </span>
+            </nav>
           )}
         </section>
       )}
     </div>
+  );
+}
+
+function TagsPanel({
+  base,
+  tags,
+  busy,
+  onChanged,
+  onDelete,
+  onClose,
+}: {
+  base: string;
+  tags: Tag[];
+  busy: boolean;
+  onChanged: () => Promise<void>;
+  onDelete: (tag: Tag) => void;
+  onClose: () => void;
+}) {
+  const [editing, setEditing] = useState<Tag | null>(null);
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const body = { name: data.get('name'), color: data.get('color') };
+    setPending(true);
+    setError('');
+    try {
+      if (editing) await api(base + '/tags/' + editing.id, { method: 'PATCH', body });
+      else await api(base + '/tags', { method: 'POST', body });
+      form.reset();
+      setEditing(null);
+      await onChanged();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'The request failed.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section
+      id="tags-panel"
+      aria-labelledby="tags-heading"
+      className="space-y-4 rounded-lg border bg-card p-4"
+    >
+      <div className="flex items-center justify-between">
+        <h2 id="tags-heading" className="font-semibold">
+          Tags
+        </h2>
+        <Button variant="ghost" size="icon" aria-label="Close tags" onClick={onClose}>
+          <X />
+        </Button>
+      </div>
+      <form
+        key={editing?.id ?? 'new'}
+        onSubmit={submit}
+        aria-label={editing ? 'Edit tag ' + editing.name : 'Create tag'}
+        className="flex flex-wrap items-end gap-2"
+      >
+        <label className="block min-w-48 flex-1 space-y-1.5 text-sm font-medium">
+          <span>Tag name *</span>
+          <input
+            name="name"
+            required
+            maxLength={50}
+            defaultValue={editing?.name}
+            className={controlClass}
+          />
+        </label>
+        <label className="block space-y-1.5 text-sm font-medium">
+          <span>Color *</span>
+          <input
+            name="color"
+            type="color"
+            required
+            defaultValue={editing?.color ?? '#6366f1'}
+            className={cn(controlClass, 'w-20 cursor-pointer p-1')}
+          />
+        </label>
+        <Button type="submit" className="h-10" disabled={pending}>
+          {pending ? 'Working...' : editing ? 'Save tag' : 'Create tag'}
+        </Button>
+        {editing && (
+          <Button type="button" variant="ghost" className="h-10" onClick={() => setEditing(null)}>
+            Cancel editing
+          </Button>
+        )}
+      </form>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {tags.length ? (
+        <ul className="flex flex-wrap gap-2">
+          {tags.map((tag) => (
+            <li
+              key={tag.id}
+              className="flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-3 text-sm"
+            >
+              <span
+                className="mr-1 size-2.5 rounded-full"
+                style={{ backgroundColor: tag.color }}
+                aria-hidden
+              />
+              {tag.name}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label={'Edit ' + tag.name}
+                onClick={() => setEditing(tag)}
+              >
+                <Pencil className="size-3.5" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label={'Delete ' + tag.name}
+                disabled={busy}
+                onClick={() => onDelete(tag)}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">No tags yet.</p>
+      )}
+    </section>
   );
 }

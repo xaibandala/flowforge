@@ -6,11 +6,13 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 export const controlClass =
-  'min-h-12 w-full rounded-md border border-muted-foreground/60 bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'h-10 w-full rounded-md border border-muted-foreground/40 bg-background px-3 text-sm shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 export const actionClass =
-  'min-h-12 rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export function Field({
   label,
@@ -26,22 +28,33 @@ export function Field({
         {label}
         {props.required ? ' *' : ''}
       </label>
-      <div className="flex gap-2">
+      <div className="relative">
         <input
           {...props}
           id={id}
           type={password && visible ? 'text' : props.type}
           aria-describedby={hint ? id + '-hint' : undefined}
-          className={controlClass}
+          className={cn(
+            controlClass,
+            props.type === 'color' && 'w-20 cursor-pointer p-1',
+            password && 'pr-10',
+          )}
         />
         {password && (
+          // One fixed name with aria-pressed, so screen readers announce the state change.
           <button
             type="button"
+            aria-label="Show password"
             aria-pressed={visible}
+            title={visible ? 'Hide password' : 'Show password'}
             onClick={() => setVisible(!visible)}
-            className="min-h-12 rounded-md border px-3 text-sm"
+            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {visible ? 'Hide' : 'Show'} password
+            {visible ? (
+              <EyeOff className="size-4" aria-hidden />
+            ) : (
+              <Eye className="size-4" aria-hidden />
+            )}
           </button>
         )}
       </div>
@@ -61,11 +74,14 @@ export function ActionForm({
   submitLabel,
   children,
   onSubmit,
+  plain = false,
 }: {
   title: string;
   action: string;
   submitLabel: string;
   children: ReactNode;
+  /** No card and no visible title, with boxed messages and a full-width button (auth pages). */
+  plain?: boolean;
   onSubmit: (data: FormData, form: HTMLFormElement) => Promise<string | void>;
 }) {
   const id = useId();
@@ -96,21 +112,36 @@ export function ActionForm({
       method="post"
       onSubmit={submit}
       aria-labelledby={id}
-      className="space-y-4 rounded-lg border bg-card p-5"
+      className={plain ? 'space-y-4' : 'space-y-4 rounded-lg border bg-card p-5'}
     >
-      <h2 id={id} className="text-lg font-semibold">
+      <h2 id={id} className={plain ? 'sr-only' : 'text-lg font-semibold'}>
         {title}
       </h2>
       {children}
       {error && (
-        <p ref={errorRef} tabIndex={-1} role="alert" className="text-sm text-destructive">
+        <p
+          ref={errorRef}
+          tabIndex={-1}
+          role="alert"
+          className={cn(
+            'text-sm text-destructive',
+            plain && 'rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2',
+          )}
+        >
           {error}
         </p>
       )}
-      <p role="status" className="text-sm text-muted-foreground">
+      <p
+        role="status"
+        className={cn(
+          'text-sm text-muted-foreground',
+          plain && message && 'rounded-md border bg-muted px-3 py-2 text-foreground',
+          !message && 'sr-only',
+        )}
+      >
         {message}
       </p>
-      <button type="submit" disabled={pending} className={actionClass}>
+      <button type="submit" disabled={pending} className={cn(actionClass, plain && 'w-full')}>
         {pending ? 'Working...' : submitLabel}
       </button>
     </form>

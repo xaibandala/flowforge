@@ -88,8 +88,11 @@ describe('WorkflowsPage', () => {
     });
     const user = userEvent.setup();
     renderPage();
-    expect(await screen.findByText('No workflows match these filters.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('No workflows yet. Create one to get started.'),
+    ).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: 'Manage tags' }));
     await user.type(screen.getByLabelText('Tag name *'), 'Ops');
     await user.click(screen.getByRole('button', { name: 'Create tag' }));
     await waitFor(() =>
@@ -100,7 +103,7 @@ describe('WorkflowsPage', () => {
     );
 
     const tags = await screen.findByRole('region', { name: 'Tags' });
-    await user.click(within(tags).getByRole('button', { name: 'Edit' }));
+    await user.click(within(tags).getByRole('button', { name: 'Edit Finance' }));
     await user.click(await screen.findByRole('button', { name: 'Save tag' }));
     await waitFor(() =>
       expect(apiMock).toHaveBeenCalledWith('/workspaces/ws1/tags/t1', {
@@ -109,7 +112,7 @@ describe('WorkflowsPage', () => {
       }),
     );
 
-    await user.click(within(tags).getByRole('button', { name: 'Delete' }));
+    await user.click(within(tags).getByRole('button', { name: 'Delete Finance' }));
     expect(await screen.findByText('Tag is in use.')).toBeInTheDocument();
   });
 });

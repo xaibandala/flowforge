@@ -15,6 +15,7 @@ import {
 import { formatDuration } from '@/features/executions/status-badge';
 import { useWorkspaceLive } from '@/features/executions/use-live-execution';
 import { api } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const RANGES: { value: StatsQuery['range']; label: string }[] = [
   { value: '24h', label: '24 hours' },
@@ -68,7 +69,15 @@ export function StatsPanel({ workspaceId }: { workspaceId: string }) {
           Could not load statistics.
         </p>
       ) : !data ? (
-        <p className="text-sm text-muted-foreground">Loading statistics…</p>
+        <div role="status" className="space-y-3">
+          <span className="sr-only">Loading statistics…</span>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-20 rounded-xl" />
+            ))}
+          </div>
+          <Skeleton className="h-64 rounded-xl" />
+        </div>
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
