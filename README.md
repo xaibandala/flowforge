@@ -17,6 +17,42 @@ A visual workflow automation platform in the spirit of n8n, Zapier and Make. You
 - **Credentials**: SMTP, HTTP Basic, Bearer and API key header. Encrypted with versioned keys, decrypted only in the worker, never returned by the API, and redacted from stored outputs, logs and events.
 - **Teams**: workspaces, invitations, four roles (Owner, Admin, Editor, Viewer), audit log.
 
+## Screenshots
+
+Taken from a local run with the seeded dummy data (`pnpm db:seed`), dark theme unless noted.
+
+![Dashboard with 30 days of runs](docs/images/screenshots/dashboard-dark.png)
+
+| Workflows                                                                                                | Workflow details                                                                                                |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/images/screenshots/workflows.png" alt="Workflows list with status and tags" />            | <img src="docs/images/screenshots/workflow-details.png" alt="Workflow details with overview and actions" />     |
+| **Visual editor**                                                                                        | **Execution details**                                                                                           |
+| <img src="docs/images/screenshots/editor.png" alt="Editor with node palette, canvas and config panel" /> | <img src="docs/images/screenshots/execution-details.png" alt="A failed run with node statuses on the canvas" /> |
+| **Executions**                                                                                           | **Credentials**                                                                                                 |
+| <img src="docs/images/screenshots/executions.png" alt="Execution history with filters" />                | <img src="docs/images/screenshots/credentials.png" alt="Encrypted credentials and integrations" />              |
+| **Settings**                                                                                             | **Sign in**                                                                                                     |
+| <img src="docs/images/screenshots/settings.png" alt="Profile, workspace and members settings" />         | <img src="docs/images/screenshots/sign-in.png" alt="Sign-in page" />                                            |
+| **Light theme**                                                                                          |                                                                                                                 |
+| <img src="docs/images/screenshots/dashboard-light.png" alt="Dashboard in the light theme" />             |                                                                                                                 |
+
+## Screenshots
+
+Taken from a local run with the seeded dummy data (`pnpm db:seed`), dark theme unless noted.
+
+![Dashboard with 30 days of runs](docs/images/screenshots/dashboard-dark.png)
+
+| Workflows                                                                                                | Workflow details                                                                                                |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/images/screenshots/workflows.png" alt="Workflows list with status and tags" />            | <img src="docs/images/screenshots/workflow-details.png" alt="Workflow details with overview and actions" />     |
+| **Visual editor**                                                                                        | **Execution details**                                                                                           |
+| <img src="docs/images/screenshots/editor.png" alt="Editor with node palette, canvas and config panel" /> | <img src="docs/images/screenshots/execution-details.png" alt="A failed run with node statuses on the canvas" /> |
+| **Executions**                                                                                           | **Credentials**                                                                                                 |
+| <img src="docs/images/screenshots/executions.png" alt="Execution history with filters" />                | <img src="docs/images/screenshots/credentials.png" alt="Encrypted credentials and integrations" />              |
+| **Settings**                                                                                             | **Sign in**                                                                                                     |
+| <img src="docs/images/screenshots/settings.png" alt="Profile, workspace and members settings" />         | <img src="docs/images/screenshots/sign-in.png" alt="Sign-in page" />                                            |
+| **Light theme**                                                                                          |                                                                                                                 |
+| <img src="docs/images/screenshots/dashboard-light.png" alt="Dashboard in the light theme" />             |                                                                                                                 |
+
 ## Architecture
 
 A modular monolith in a pnpm monorepo: one API, one worker type, one SPA, and shared packages. MySQL is the source of truth; Redis only carries queues, rate limits and events, and can be rebuilt.
