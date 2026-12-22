@@ -1,8 +1,18 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import MenuItem from '@mui/material/MenuItem';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { credentialTypes, getCredentialType } from '@flowforge/nodes';
 import type { CredentialDto } from '@flowforge/shared-types';
-import { Field, actionClass, controlClass } from '@/components/common/forms';
-import { Button } from '@/components/ui/button';
+import { Field } from '@/components/common/forms';
 import { api } from '@/lib/api';
 
 /**
@@ -44,7 +54,7 @@ export function CredentialDialog({
   onClose: () => void;
 }) {
   const titleId = useId();
-  const errorRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const [type, setType] = useState(credential?.type ?? credentialTypes[0]!.type);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -70,49 +80,40 @@ export function CredentialDialog({
   }
 
   return (
-    <dialog
-      ref={(element) => {
-        if (element && !element.open) element.showModal();
-      }}
-      aria-labelledby={titleId}
-      onClose={onClose}
-      className="app-dialog rounded-xl border bg-card text-card-foreground shadow-2xl"
-    >
-      <header className="border-b px-6 py-4">
-        <h1 id={titleId} className="text-lg font-semibold">
+    <Dialog open onClose={onClose} aria-labelledby={titleId} fullWidth maxWidth="sm">
+      <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: 'divider' }}>
+        <Typography id={titleId} variant="h2" component="h1">
           {credential ? `Edit ${credential.name}` : 'Add credential'}
-        </h1>
-        <p className="text-sm text-muted-foreground">
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
           {credential
             ? 'Stored values are not shown. Fill in only the fields you want to change.'
             : 'Values are encrypted and never shown again after saving.'}
-        </p>
-      </header>
-      <form
+        </Typography>
+      </Box>
+      <Box
+        component="form"
         method="post"
-        onSubmit={(event) => void submit(event)}
-        className="flex min-h-0 flex-1 flex-col"
+        onSubmit={(event: FormEvent<HTMLFormElement>) => void submit(event)}
+        sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}
       >
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, py: 2.5 }}>
           {!credential && (
-            <div className="space-y-1.5">
-              <label htmlFor={titleId + '-type'} className="block text-sm font-medium">
-                Type *
-              </label>
-              <select
-                id={titleId + '-type'}
-                className={controlClass}
-                value={type}
-                onChange={(event) => setType(event.target.value)}
-              >
-                {credentialTypes.map((item) => (
-                  <option key={item.type} value={item.type}>
-                    {item.displayName}
-                  </option>
-                ))}
-              </select>
-              <p className="text-sm text-muted-foreground">{definition?.description}</p>
-            </div>
+            <TextField
+              select
+              id={titleId + '-type'}
+              label="Type"
+              required
+              value={type}
+              onChange={(event) => setType(event.target.value)}
+              helperText={definition?.description}
+            >
+              {credentialTypes.map((item) => (
+                <MenuItem key={item.type} value={item.type}>
+                  {item.displayName}
+                </MenuItem>
+              ))}
+            </TextField>
           )}
           <Field
             label="Name"
@@ -124,32 +125,40 @@ export function CredentialDialog({
           />
           {definition?.fields.map((field) =>
             field.kind === 'boolean' && credential ? (
-              <div key={field.name} className="space-y-1.5">
-                <label htmlFor={`${titleId}-${field.name}`} className="block text-sm font-medium">
-                  {field.label}
-                </label>
-                <select id={`${titleId}-${field.name}`} name={field.name} className={controlClass}>
-                  <option value="">Unchanged</option>
-                  <option value="true">On</option>
-                  <option value="false">Off</option>
-                </select>
-              </div>
-            ) : field.kind === 'boolean' ? (
-              <label
+              <TextField
+                select
                 key={field.name}
-                className="flex flex-wrap items-center gap-2 text-sm font-medium"
+                id={`${titleId}-${field.name}`}
+                label={field.label}
+                name={field.name}
+                defaultValue=""
+                slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
               >
-                <input
-                  type="checkbox"
-                  name={field.name}
-                  className="size-4 accent-primary"
-                  defaultChecked={false}
-                />
-                {field.label}
-                {field.description && (
-                  <span className="font-normal text-muted-foreground">{field.description}</span>
-                )}
-              </label>
+                <MenuItem value="">Unchanged</MenuItem>
+                <MenuItem value="true">On</MenuItem>
+                <MenuItem value="false">Off</MenuItem>
+              </TextField>
+            ) : field.kind === 'boolean' ? (
+              <FormControlLabel
+                key={field.name}
+                sx={{ m: 0, alignItems: 'center' }}
+                control={<Checkbox size="small" name={field.name} defaultChecked={false} />}
+                label={
+                  <Typography component="span" variant="body2" sx={{ fontWeight: 500 }}>
+                    {field.label}
+                    {field.description && (
+                      <Typography
+                        component="span"
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ ml: 1 }}
+                      >
+                        {field.description}
+                      </Typography>
+                    )}
+                  </Typography>
+                }
+              />
             ) : (
               <Field
                 key={field.name}
@@ -165,25 +174,22 @@ export function CredentialDialog({
             ),
           )}
           {error && (
-            <p ref={errorRef} tabIndex={-1} role="alert" className="text-sm text-destructive">
+            <Alert ref={errorRef} tabIndex={-1} severity="error">
               {error}
-            </p>
+            </Alert>
           )}
-        </div>
-        <footer className="flex justify-end gap-2 border-t bg-muted/40 px-6 py-4">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10"
-            onClick={(event) => event.currentTarget.closest('dialog')?.close()}
-          >
+        </DialogContent>
+        <DialogActions
+          sx={{ px: 3, py: 2, borderTop: 1, borderColor: 'divider', bgcolor: 'action.hover' }}
+        >
+          <Button type="button" variant="outlined" onClick={onClose}>
             Cancel
           </Button>
-          <button type="submit" className={actionClass} disabled={pending}>
+          <Button type="submit" variant="contained" disabled={pending}>
             {pending ? 'Saving…' : 'Save'}
-          </button>
-        </footer>
-      </form>
-    </dialog>
+          </Button>
+        </DialogActions>
+      </Box>
+    </Dialog>
   );
 }

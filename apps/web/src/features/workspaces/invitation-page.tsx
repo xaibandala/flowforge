@@ -1,8 +1,14 @@
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { type AcceptInvitationResponse, type InvitationPreview } from '@flowforge/shared-types';
 import { api } from '@/lib/api';
 import { ActionForm } from '@/components/common/forms';
+import { ListSkeleton } from '@/components/ui/skeleton';
 import { AuthLayout } from '@/features/auth/auth-pages';
 import { useAuth } from '@/features/auth/auth-provider';
 
@@ -18,18 +24,22 @@ export function InvitationPage() {
   });
   return (
     <AuthLayout title="Workspace invitation">
-      {preview.isPending && <p role="status">Loading invitation...</p>}
-      {preview.error && <p role="alert">{preview.error.message}</p>}
+      {preview.isPending && <ListSkeleton label="Loading invitation..." rows={2} />}
+      {preview.error && (
+        <Alert severity="error" role="alert">
+          {preview.error.message}
+        </Alert>
+      )}
       {preview.data && (
-        <div className="space-y-4">
-          <p>
+        <Stack spacing={2}>
+          <Typography>
             {preview.data.data.invitedByName ?? 'A teammate'} invited you to{' '}
             <strong>{preview.data.data.workspaceName}</strong> as{' '}
             {preview.data.data.role.toLowerCase()}.
-          </p>
-          <p className="text-sm text-muted-foreground">
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
             This invitation is for {preview.data.data.email}.
-          </p>
+          </Typography>
           {session ? (
             <ActionForm
               title="Join workspace"
@@ -48,17 +58,31 @@ export function InvitationPage() {
                 navigate('/settings', { replace: true });
               }}
             >
-              <p>Signed in as {session.user.email}.</p>
+              <Typography variant="body2">Signed in as {session.user.email}.</Typography>
             </ActionForm>
           ) : (
             !loading && (
-              <nav aria-label="Accept invitation" className="flex gap-4 underline">
-                <Link to={'/login?next=' + encodeURIComponent(path)}>Sign in</Link>
-                <Link to={'/register?next=' + encodeURIComponent(path)}>Create account</Link>
-              </nav>
+              <Box component="nav" aria-label="Accept invitation" sx={{ display: 'flex', gap: 1 }}>
+                <Button
+                  component={RouterLink}
+                  to={'/login?next=' + encodeURIComponent(path)}
+                  variant="contained"
+                  sx={{ flex: 1 }}
+                >
+                  Sign in
+                </Button>
+                <Button
+                  component={RouterLink}
+                  to={'/register?next=' + encodeURIComponent(path)}
+                  variant="outlined"
+                  sx={{ flex: 1 }}
+                >
+                  Create account
+                </Button>
+              </Box>
             )
           )}
-        </div>
+        </Stack>
       )}
     </AuthLayout>
   );

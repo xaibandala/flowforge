@@ -1,3 +1,4 @@
+import Box from '@mui/material/Box';
 import { PageHeader } from '@/components/common/page-header';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { StatsPanel } from './stats-panel';
@@ -8,10 +9,17 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader title="Dashboard" description="Overview of your workflows and executions." />
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 3,
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', xl: 'minmax(0, 1fr) 20rem' },
+          alignItems: 'start',
+        }}
+      >
         {workspace ? <StatsPanel workspaceId={workspace.id} /> : <div />}
         <SystemStatusCard />
-      </div>
+      </Box>
     </>
   );
 }

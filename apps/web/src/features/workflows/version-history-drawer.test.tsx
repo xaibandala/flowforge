@@ -11,26 +11,11 @@ function json(data: unknown) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
-  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
   setAccessToken(undefined);
 });
 
 describe('VersionHistoryDrawer', () => {
   it('paginates, previews a version, and copies it to the draft', async () => {
-    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      },
-    });
-    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.removeAttribute('open');
-        this.dispatchEvent(new Event('close'));
-      },
-    });
     const version = {
       id: 'v1',
       versionNumber: 1,
@@ -94,7 +79,7 @@ describe('VersionHistoryDrawer', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Next' }));
     expect(await within(drawer).findByText(/^Version 0/)).toBeInTheDocument();
     await user.click(within(drawer).getByRole('button', { name: 'Close' }));
-    expect(drawer).not.toHaveAttribute('open');
+    await waitFor(() => expect(drawer).not.toBeInTheDocument());
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Version history' })).toHaveAttribute(
         'aria-expanded',

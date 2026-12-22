@@ -1,5 +1,12 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Typography from '@mui/material/Typography';
 import { api } from '@/lib/api';
 
 export interface WebhookEndpoint {
@@ -56,13 +63,28 @@ export function nodeExample(endpoint: WebhookEndpoint): string {
   ].join('\n');
 }
 
+const smallButton = { minHeight: 36, fontSize: '0.75rem', flexShrink: 0 } as const;
+const codeSx = {
+  minWidth: 0,
+  flex: 1,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  px: 1,
+  py: 0.5,
+  borderRadius: 1,
+  bgcolor: 'action.hover',
+  fontFamily: 'monospace',
+} as const;
+
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button
-      type="button"
-      className="min-h-9 rounded border px-2 text-xs"
+    <Button
+      variant="outlined"
+      size="small"
       aria-label={`Copy ${label}`}
+      sx={smallButton}
       onClick={() =>
         void navigator.clipboard?.writeText(value).then(() => {
           setCopied(true);
@@ -71,7 +93,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
       }
     >
       {copied ? 'Copied' : 'Copy'}
-    </button>
+    </Button>
   );
 }
 
@@ -111,85 +133,107 @@ export function WebhookPanel({
   }
 
   return (
-    <section aria-label="Webhooks" className="space-y-4 rounded-lg border bg-card p-4">
-      <h2 className="font-semibold">Webhooks</h2>
-      {message && (
-        <p role="status" className="text-sm">
-          {message}
-        </p>
-      )}
-      {endpoints.data.data.map((endpoint) => (
-        <div key={endpoint.nodeId} className="space-y-2 text-sm">
-          <p>
-            <span className="font-medium">{endpoint.nodeName}</span>{' '}
-            <span className="text-muted-foreground">
-              · {endpoint.isActive ? 'Active' : 'Inactive (activate the workflow)'} · POST
-              {endpoint.method !== 'POST' ? ` or ${endpoint.method}` : ''}
-              {endpoint.requireSignature ? ' · signature required' : ' · no signature'}
-            </span>
-          </p>
-          <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1">
-              {endpoint.url}
-            </code>
-            <CopyButton value={endpoint.url} label={`${endpoint.nodeName} URL`} />
-          </div>
-          {endpoint.signingSecret && (
-            <div className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1">
-                {shown[endpoint.nodeId] ? endpoint.signingSecret : '•'.repeat(24)}
-              </code>
-              <button
-                type="button"
-                className="min-h-9 rounded border px-2 text-xs"
-                onClick={() =>
-                  setShown((current) => ({
-                    ...current,
-                    [endpoint.nodeId]: !current[endpoint.nodeId],
-                  }))
-                }
-              >
-                {shown[endpoint.nodeId] ? 'Hide' : 'Show'} secret
-              </button>
-              <CopyButton value={endpoint.signingSecret} label={`${endpoint.nodeName} secret`} />
-              {canManage && (
-                <button
-                  type="button"
-                  className="min-h-9 rounded border px-2 text-xs"
-                  onClick={() => void rotate(endpoint.nodeId)}
+    <Paper component="section" variant="outlined" aria-label="Webhooks" sx={{ p: 2 }}>
+      <Stack spacing={2}>
+        <Typography variant="h3" component="h2">
+          Webhooks
+        </Typography>
+        {message && (
+          <Typography role="status" variant="body2">
+            {message}
+          </Typography>
+        )}
+        {endpoints.data.data.map((endpoint) => (
+          <Stack key={endpoint.nodeId} spacing={1} sx={{ typography: 'body2' }}>
+            <Typography variant="body2">
+              <Box component="span" sx={{ fontWeight: 500 }}>
+                {endpoint.nodeName}
+              </Box>{' '}
+              <Box component="span" sx={{ color: 'text.secondary' }}>
+                · {endpoint.isActive ? 'Active' : 'Inactive (activate the workflow)'} · POST
+                {endpoint.method !== 'POST' ? ` or ${endpoint.method}` : ''}
+                {endpoint.requireSignature ? ' · signature required' : ' · no signature'}
+              </Box>
+            </Typography>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <Box component="code" sx={codeSx}>
+                {endpoint.url}
+              </Box>
+              <CopyButton value={endpoint.url} label={`${endpoint.nodeName} URL`} />
+            </Stack>
+            {endpoint.signingSecret && (
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <Box component="code" sx={codeSx}>
+                  {shown[endpoint.nodeId] ? endpoint.signingSecret : '•'.repeat(24)}
+                </Box>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  sx={smallButton}
+                  onClick={() =>
+                    setShown((current) => ({
+                      ...current,
+                      [endpoint.nodeId]: !current[endpoint.nodeId],
+                    }))
+                  }
                 >
-                  Rotate
-                </button>
-              )}
-            </div>
-          )}
-          <details>
-            <summary className="cursor-pointer">Send a test request</summary>
-            <div className="mt-2 space-y-2">
-              <div role="group" aria-label="Example language" className="flex gap-2">
-                {(['curl', 'node'] as const).map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    aria-pressed={example === kind}
-                    className="min-h-9 rounded border px-2 text-xs aria-pressed:bg-accent"
-                    onClick={() => setExample(kind)}
+                  {shown[endpoint.nodeId] ? 'Hide' : 'Show'} secret
+                </Button>
+                <CopyButton value={endpoint.signingSecret} label={`${endpoint.nodeName} secret`} />
+                {canManage && (
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    sx={smallButton}
+                    onClick={() => void rotate(endpoint.nodeId)}
                   >
-                    {kind === 'curl' ? 'cURL' : 'Node.js'}
-                  </button>
-                ))}
-              </div>
-              <pre className="overflow-x-auto rounded bg-muted p-3 text-xs">
-                {example === 'curl' ? curlExample(endpoint) : nodeExample(endpoint)}
-              </pre>
-              <CopyButton
-                value={example === 'curl' ? curlExample(endpoint) : nodeExample(endpoint)}
-                label="example"
-              />
-            </div>
-          </details>
-        </div>
-      ))}
-    </section>
+                    Rotate
+                  </Button>
+                )}
+              </Stack>
+            )}
+            <details>
+              <Box component="summary" sx={{ cursor: 'pointer' }}>
+                Send a test request
+              </Box>
+              <Stack spacing={1} sx={{ mt: 1, alignItems: 'flex-start' }}>
+                <ToggleButtonGroup
+                  exclusive
+                  size="small"
+                  aria-label="Example language"
+                  value={example}
+                  onChange={(_event, kind: 'curl' | 'node' | null) => kind && setExample(kind)}
+                >
+                  {(['curl', 'node'] as const).map((kind) => (
+                    <ToggleButton key={kind} value={kind} sx={{ textTransform: 'none', py: 0.25 }}>
+                      {kind === 'curl' ? 'cURL' : 'Node.js'}
+                    </ToggleButton>
+                  ))}
+                </ToggleButtonGroup>
+                <Box
+                  component="pre"
+                  sx={{
+                    m: 0,
+                    p: 1.5,
+                    width: '100%',
+                    overflowX: 'auto',
+                    borderRadius: 1,
+                    bgcolor: 'action.hover',
+                    fontFamily: 'monospace',
+                    fontSize: '0.75rem',
+                  }}
+                >
+                  {example === 'curl' ? curlExample(endpoint) : nodeExample(endpoint)}
+                </Box>
+                <CopyButton
+                  value={example === 'curl' ? curlExample(endpoint) : nodeExample(endpoint)}
+                  label="example"
+                />
+              </Stack>
+            </details>
+          </Stack>
+        ))}
+      </Stack>
+    </Paper>
   );
 }

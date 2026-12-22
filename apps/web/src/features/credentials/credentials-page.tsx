@@ -1,5 +1,18 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
 import { builtInNodeTypes, credentialTypes, getCredentialType } from '@flowforge/nodes';
 import {
   hasPermission,
@@ -8,7 +21,8 @@ import {
   type OffsetPage,
 } from '@flowforge/shared-types';
 import { Plus } from 'lucide-react';
-import { actionClass } from '@/components/common/forms';
+import { visuallyHidden } from '@/components/common/forms';
+import { PageHeader } from '@/components/common/page-header';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { ApiRequestError, api } from '@/lib/api';
 import { CredentialDialog } from './credential-form';
@@ -61,79 +75,80 @@ export function CredentialsPage() {
 
   const total = list.data?.meta.total ?? 0;
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Credentials</h1>
-          <p className="text-sm text-muted-foreground">
-            Passwords and tokens nodes use in {workspace?.name}. They are encrypted and never shown
-            again after saving.
-          </p>
-        </div>
-        {canWrite && (
-          <button type="button" className={actionClass} onClick={() => setDialog({})}>
-            <Plus className="size-4" aria-hidden />
-            Add credential
-          </button>
-        )}
-      </div>
-      <p role="status" aria-live="polite" className="text-sm">
+    <Stack spacing={3}>
+      <PageHeader
+        title="Credentials"
+        description={`Passwords and tokens nodes use in ${workspace?.name}. They are encrypted and never shown again after saving.`}
+        actions={
+          canWrite && (
+            <Button
+              variant="contained"
+              startIcon={<Plus size={16} aria-hidden />}
+              onClick={() => setDialog({})}
+            >
+              Add credential
+            </Button>
+          )
+        }
+      />
+      <Typography role="status" aria-live="polite" variant="body2">
         {notice}
-      </p>
-      {list.isError && (
-        <p role="alert" className="text-destructive">
-          Could not load credentials.
-        </p>
-      )}
+      </Typography>
+      {list.isError && <Alert severity="error">Could not load credentials.</Alert>}
       {list.isLoading && <ListSkeleton label="Loading credentials..." rows={3} />}
       {list.isSuccess && total === 0 && (
-        <p className="rounded-lg border bg-card p-6 text-muted-foreground">
-          No credentials yet. Add one to use SMTP or authenticated HTTP requests in workflows.
-        </p>
+        <Paper variant="outlined" sx={{ p: 3 }}>
+          <Typography color="text.secondary">
+            No credentials yet. Add one to use SMTP or authenticated HTTP requests in workflows.
+          </Typography>
+        </Paper>
       )}
       {!!list.data?.data.length && (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">Credentials</caption>
-            <thead className="bg-muted/50">
-              <tr>
-                <th scope="col" className="p-3">
-                  Name
-                </th>
-                <th scope="col" className="p-3">
-                  Type
-                </th>
-                <th scope="col" className="p-3">
-                  Last used
-                </th>
-                <th scope="col" className="p-3">
-                  Created by
-                </th>
+        <TableContainer component={Paper} variant="outlined">
+          <Table size="small">
+            <Box component="caption" sx={visuallyHidden}>
+              Credentials
+            </Box>
+            <TableHead sx={{ bgcolor: 'action.hover' }}>
+              <TableRow>
+                <TableCell scope="col">Name</TableCell>
+                <TableCell scope="col">Type</TableCell>
+                <TableCell scope="col">Last used</TableCell>
+                <TableCell scope="col">Created by</TableCell>
                 {canWrite && (
-                  <th scope="col" className="p-3">
-                    <span className="sr-only">Actions</span>
-                  </th>
+                  <TableCell scope="col">
+                    <Box component="span" sx={visuallyHidden}>
+                      Actions
+                    </Box>
+                  </TableCell>
                 )}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {list.data.data.map((item) => (
-                <tr key={item.id} className="border-t">
-                  <th scope="row" className="p-3 font-medium">
+                <TableRow key={item.id} hover>
+                  <TableCell component="th" scope="row" sx={{ fontWeight: 500, py: 1.5 }}>
                     {item.name}
-                  </th>
-                  <td className="p-3">{getCredentialType(item.type)?.displayName ?? item.type}</td>
-                  <td className="p-3">
+                  </TableCell>
+                  <TableCell>{getCredentialType(item.type)?.displayName ?? item.type}</TableCell>
+                  <TableCell>
                     {item.lastUsedAt ? new Date(item.lastUsedAt).toLocaleString() : 'Never'}
-                  </td>
-                  <td className="p-3">{item.createdBy?.name ?? '—'}</td>
+                  </TableCell>
+                  <TableCell>{item.createdBy?.name ?? '—'}</TableCell>
                   {canWrite && (
-                    <td className="p-3">
-                      <div className="flex flex-wrap justify-end gap-2">
+                    <TableCell>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          justifyContent: 'flex-end',
+                          gap: 1,
+                        }}
+                      >
                         {getCredentialType(item.type)?.testable && (
-                          <button
-                            type="button"
-                            className="min-h-10 rounded-md border px-3"
+                          <Button
+                            variant="outlined"
+                            size="small"
                             disabled={!!busy}
                             onClick={() =>
                               void run(item.id, async () => {
@@ -146,12 +161,12 @@ export function CredentialsPage() {
                             }
                           >
                             {busy === item.id ? 'Testing…' : 'Test'}
-                          </button>
+                          </Button>
                         )}
-                        <button
-                          type="button"
+                        <Button
+                          variant="outlined"
+                          size="small"
                           aria-label={`Edit ${item.name}`}
-                          className="min-h-10 rounded-md border px-3"
                           disabled={!!busy}
                           onClick={() =>
                             void run(item.id, async () => {
@@ -164,11 +179,12 @@ export function CredentialsPage() {
                           }
                         >
                           Edit
-                        </button>
-                        <button
-                          type="button"
+                        </Button>
+                        <Button
+                          variant="outlined"
+                          color="error"
+                          size="small"
                           aria-label={`Delete ${item.name}`}
-                          className="min-h-10 rounded-md border border-destructive px-3 text-destructive"
                           disabled={!!busy}
                           onClick={() => {
                             if (
@@ -189,38 +205,42 @@ export function CredentialsPage() {
                           }}
                         >
                           Delete
-                        </button>
-                      </div>
-                    </td>
+                        </Button>
+                      </Box>
+                    </TableCell>
                   )}
-                </tr>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
       {total > PAGE_SIZE && (
-        <nav aria-label="Pages" className="flex items-center gap-3">
-          <button
-            type="button"
-            className="min-h-10 rounded-md border px-3"
+        <Box
+          component="nav"
+          aria-label="Pages"
+          sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}
+        >
+          <Button
+            variant="outlined"
+            size="small"
             disabled={page === 1}
             onClick={() => setPage(page - 1)}
           >
             Previous
-          </button>
-          <span className="text-sm">
+          </Button>
+          <Typography component="span" variant="body2">
             Page {page} of {Math.ceil(total / PAGE_SIZE)}
-          </span>
-          <button
-            type="button"
-            className="min-h-10 rounded-md border px-3"
+          </Typography>
+          <Button
+            variant="outlined"
+            size="small"
             disabled={page * PAGE_SIZE >= total}
             onClick={() => setPage(page + 1)}
           >
             Next
-          </button>
-        </nav>
+          </Button>
+        </Box>
       )}
       <Integrations />
       {dialog && (
@@ -235,7 +255,7 @@ export function CredentialsPage() {
           }}
         />
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -243,16 +263,30 @@ export function CredentialsPage() {
 function Integrations() {
   const withCredentials = builtInNodeTypes.filter((node) => node.credentialSlots?.length);
   return (
-    <section aria-labelledby="integrations-heading" className="space-y-4">
-      <h2 id="integrations-heading" className="text-xl font-semibold">
+    <Stack component="section" spacing={2} aria-labelledby="integrations-heading">
+      <Typography id="integrations-heading" variant="h2">
         Integrations
-      </h2>
-      <ul className="grid gap-4 md:grid-cols-2">
+      </Typography>
+      <Box
+        component="ul"
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+          listStyle: 'none',
+          m: 0,
+          p: 0,
+        }}
+      >
         {credentialTypes.map((type) => (
-          <li key={type.type} className="rounded-lg border bg-card p-4">
-            <h3 className="font-medium">{type.displayName}</h3>
-            <p className="text-sm text-muted-foreground">{type.description}</p>
-            <p className="mt-2 text-sm">
+          <Card component="li" key={type.type} sx={{ p: 2 }}>
+            <Typography variant="h4" component="h3">
+              {type.displayName}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {type.description}
+            </Typography>
+            <Typography variant="body2" sx={{ mt: 1 }}>
               Used by:{' '}
               {withCredentials
                 .filter((node) =>
@@ -260,10 +294,10 @@ function Integrations() {
                 )
                 .map((node) => node.displayName)
                 .join(', ')}
-            </p>
-          </li>
+            </Typography>
+          </Card>
         ))}
-      </ul>
-    </section>
+      </Box>
+    </Stack>
   );
 }

@@ -1,9 +1,31 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormGroup from '@mui/material/FormGroup';
+import FormLabel from '@mui/material/FormLabel';
+import Typography from '@mui/material/Typography';
 import { Plus } from 'lucide-react';
-import { Field, actionClass } from '@/components/common/forms';
-import { Button } from '@/components/ui/button';
+import { Field } from '@/components/common/forms';
 import { api } from '@/lib/api';
 import type { Tag, Workflow } from './types';
+
+/** A pill-shaped checkbox label; highlighted while checked. */
+export const tagOptionSx = {
+  m: 0,
+  pr: 1.5,
+  border: 1,
+  borderColor: 'divider',
+  borderRadius: 999,
+  '& .MuiFormControlLabel-label': { fontSize: '0.875rem' },
+  '&:has(input:checked)': { borderColor: 'primary.main', bgcolor: 'action.selected' },
+} as const;
 
 export function CreateWorkflowDialog({
   base,
@@ -14,11 +36,16 @@ export function CreateWorkflowDialog({
   tags: Tag[];
   onCreated: (id: string) => Promise<void>;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const errorRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+
+  function close() {
+    setOpen(false);
+    setError('');
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,7 +64,7 @@ export function CreateWorkflowDialog({
         },
       });
       form.reset();
-      dialog.current?.close();
+      close();
       await onCreated(result.data.id);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not create workflow.');
@@ -49,76 +76,67 @@ export function CreateWorkflowDialog({
 
   return (
     <>
-      <button type="button" className={actionClass} onClick={() => dialog.current?.showModal()}>
-        <Plus className="size-4" aria-hidden />
-        Create workflow
-      </button>
-      <dialog
-        ref={dialog}
-        aria-labelledby={titleId}
-        onClose={() => setError('')}
-        className="app-dialog rounded-xl border bg-card text-card-foreground shadow-2xl"
+      <Button
+        variant="contained"
+        startIcon={<Plus size={16} aria-hidden />}
+        onClick={() => setOpen(true)}
       >
-        <header className="border-b px-6 py-4">
-          <h1 id={titleId} className="text-lg font-semibold">
+        Create workflow
+      </Button>
+      <Dialog open={open} onClose={close} aria-labelledby={titleId} fullWidth maxWidth="sm">
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: 'divider' }}>
+          <Typography id={titleId} variant="h2" component="h1">
             Create workflow
-          </h1>
-          <p className="text-sm text-muted-foreground">
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
             Start with a name. You can add nodes in the editor next.
-          </p>
-        </header>
-        <form
+          </Typography>
+        </Box>
+        <Box
+          component="form"
           action={'/api/v1' + base + '/workflows'}
           method="post"
-          onSubmit={(event) => void submit(event)}
-          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(event: FormEvent<HTMLFormElement>) => void submit(event)}
+          sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}
         >
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+          <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, py: 2.5 }}>
             <Field label="Workflow name" name="name" required maxLength={150} autoFocus />
             <Field label="Description" name="description" maxLength={1000} />
             {!!tags.length && (
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium">Tags</legend>
-                <div className="flex flex-wrap gap-2">
+              <FormControl component="fieldset">
+                <FormLabel component="legend" sx={{ mb: 1, typography: 'body2', fontWeight: 500 }}>
+                  Tags
+                </FormLabel>
+                <FormGroup row sx={{ gap: 1 }}>
                   {tags.map((tag) => (
-                    <label
+                    <FormControlLabel
                       key={tag.id}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm has-checked:border-primary has-checked:bg-accent"
-                    >
-                      <input
-                        type="checkbox"
-                        name="tagIds"
-                        value={tag.id}
-                        className="size-4 accent-primary"
-                      />
-                      {tag.name}
-                    </label>
+                      sx={tagOptionSx}
+                      control={<Checkbox size="small" name="tagIds" value={tag.id} />}
+                      label={tag.name}
+                    />
                   ))}
-                </div>
-              </fieldset>
+                </FormGroup>
+              </FormControl>
             )}
             {error && (
-              <p ref={errorRef} tabIndex={-1} role="alert" className="text-sm text-destructive">
+              <Alert ref={errorRef} tabIndex={-1} severity="error">
                 {error}
-              </p>
+              </Alert>
             )}
-          </div>
-          <footer className="flex flex-wrap justify-end gap-2 border-t bg-muted/40 px-6 py-4">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10"
-              disabled={pending}
-              onClick={() => dialog.current?.close()}
-            >
+          </DialogContent>
+          <DialogActions
+            sx={{ px: 3, py: 2, borderTop: 1, borderColor: 'divider', bgcolor: 'action.hover' }}
+          >
+            <Button type="button" variant="outlined" disabled={pending} onClick={close}>
               Cancel
             </Button>
-            <button type="submit" className={actionClass} disabled={pending}>
+            <Button type="submit" variant="contained" disabled={pending}>
               {pending ? 'Creating...' : 'Create workflow'}
-            </button>
-          </footer>
-        </form>
-      </dialog>
+            </Button>
+          </DialogActions>
+        </Box>
+      </Dialog>
     </>
   );
 }

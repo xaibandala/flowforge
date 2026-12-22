@@ -68,7 +68,8 @@ describe('SettingsPage', () => {
     renderPage();
 
     const grace = (await screen.findByText('grace@example.test')).closest('li')!;
-    await user.selectOptions(within(grace).getByLabelText('Role'), 'ADMIN');
+    await user.click(within(grace).getByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'Admin' }));
     await user.click(within(grace).getByRole('button', { name: 'Save role' }));
     await waitFor(() =>
       expect(apiMock).toHaveBeenCalledWith('/workspaces/ws1/members/m2', {

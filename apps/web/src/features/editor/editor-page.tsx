@@ -3,7 +3,21 @@ import { useBlocker, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { builtInNodeTypes } from '@flowforge/nodes';
 import { hasPermission, type NodeExecutionStatusName } from '@flowforge/shared-types';
-import { actionClass, controlClass } from '@/components/common/forms';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import { LayoutGrid, Power, Redo2, Save, Undo2, Upload } from 'lucide-react';
+import { visuallyHidden } from '@/components/common/forms';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import type { Workflow } from '@/features/workflows/types';
 import { ApiRequestError, api } from '@/lib/api';
@@ -190,99 +204,110 @@ export function EditorPage() {
   const selected = graph.nodes.find((node) => node.id === selectedNodeId);
 
   return (
-    <div className="space-y-4">
-      {workflow.isPending && <p role="status">Loading editor...</p>}
+    <Stack spacing={2}>
+      {workflow.isPending && (
+        <Box role="status">
+          <Box component="span" sx={visuallyHidden}>
+            Loading editor...
+          </Box>
+          <Skeleton variant="rounded" height={40} sx={{ mb: 2 }} aria-hidden />
+          <Skeleton variant="rounded" height="min(65vh, 48rem)" aria-hidden />
+        </Box>
+      )}
       {workflow.error && (
-        <p role="alert" className="text-destructive">
+        <Alert severity="error" role="alert">
           {workflow.error.message}
-        </p>
+        </Alert>
       )}
       {item && (
         <>
-          <header className="flex flex-wrap items-end gap-3">
-            <div className="min-w-52 flex-1 space-y-1">
-              <label htmlFor="editor-workflow-name" className="block text-sm font-medium">
-                Workflow name
-              </label>
-              <input
+          <Box
+            component="header"
+            sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}
+          >
+            <Box sx={{ minWidth: 208, flex: 1 }}>
+              <TextField
                 id="editor-workflow-name"
-                className={controlClass}
+                label="Workflow name"
                 value={name}
-                maxLength={150}
                 disabled={readOnly}
                 onChange={(event) => useEditorStore.getState().setName(event.target.value)}
+                slotProps={{ htmlInput: { maxLength: 150 } }}
               />
-            </div>
-            <p className="text-sm text-muted-foreground">
+            </Box>
+            <Typography variant="body2" color="text.secondary">
               Revision {revision}
               {dirty ? ' · Unsaved changes' : ''}
-            </p>
+            </Typography>
             {!readOnly && (
               <>
-                <button
-                  type="button"
-                  className="min-h-12 rounded border px-3 disabled:opacity-50"
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  startIcon={<Undo2 size={16} />}
                   disabled={!past.length || busy}
                   onClick={() => useEditorStore.getState().undo()}
                 >
                   Undo
-                </button>
-                <button
-                  type="button"
-                  className="min-h-12 rounded border px-3 disabled:opacity-50"
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  startIcon={<Redo2 size={16} />}
                   disabled={!future.length || busy}
                   onClick={() => useEditorStore.getState().redo()}
                 >
                   Redo
-                </button>
-                <button
-                  type="button"
-                  className="min-h-12 rounded border px-3 disabled:opacity-50"
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  startIcon={<LayoutGrid size={16} />}
                   disabled={!graph.nodes.length || busy}
                   onClick={() => useEditorStore.getState().setPositions(autoLayout(graph))}
                 >
                   Auto layout
-                </button>
-                <button
-                  type="button"
-                  className={actionClass}
+                </Button>
+                <Button
+                  variant="contained"
+                  startIcon={<Save size={16} />}
                   disabled={!dirty || busy}
                   onClick={() => void save()}
                 >
                   {busy ? 'Working...' : 'Save draft'}
-                </button>
+                </Button>
                 {canPublish && (
-                  <button
-                    type="button"
-                    className="min-h-12 rounded border px-3 disabled:opacity-50"
+                  <Button
+                    variant="outlined"
+                    startIcon={<Upload size={16} />}
                     disabled={busy || errorCount > 0}
                     aria-describedby={errorCount ? 'publish-blocked' : undefined}
                     onClick={() => void publish()}
                   >
                     Publish
-                  </button>
+                  </Button>
                 )}
                 {canPublish && item.publishedVersion && (
-                  <button
-                    type="button"
-                    className="min-h-12 rounded border px-3 disabled:opacity-50"
+                  <Button
+                    variant="outlined"
+                    startIcon={<Power size={16} />}
                     disabled={busy}
                     aria-pressed={item.status === 'ACTIVE'}
                     onClick={() => void setActive(item.status !== 'ACTIVE')}
                   >
                     {item.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                  </button>
+                  </Button>
                 )}
               </>
             )}
-          </header>
-          <p role="status" className="min-h-5 text-sm">
+          </Box>
+          <Typography role="status" variant="body2" sx={{ minHeight: 20 }}>
             {notice}
-          </p>
+          </Typography>
           {canPublish && !readOnly && errorCount > 0 && (
-            <p id="publish-blocked" className="text-sm text-muted-foreground">
+            <Typography id="publish-blocked" variant="body2" color="text.secondary">
               Fix {errorCount} {errorCount === 1 ? 'error' : 'errors'} below to publish.
-            </p>
+            </Typography>
           )}
           {workspace && workflowId && (
             <RunPanel
@@ -301,47 +326,74 @@ export function EditorPage() {
               canManage={canPublish}
             />
           )}
-          <div className="grid gap-4 xl:grid-cols-[12rem_minmax(0,1fr)_20rem]">
-            <aside aria-label="Node palette" className="space-y-4 rounded-lg border bg-card p-3">
-              <h2 className="font-semibold">Nodes</h2>
-              {(['trigger', 'action', 'logic', 'utility'] as const).map((category) => (
-                <section key={category} className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {category}
-                  </h3>
-                  {builtInNodeTypes
-                    .filter((definition) => definition.category === category)
-                    .map((definition) => (
-                      <button
-                        key={definition.type}
-                        type="button"
-                        draggable={!readOnly}
-                        disabled={readOnly}
-                        title={definition.description}
-                        className="block min-h-11 w-full rounded border px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
-                        onDragStart={(event) =>
-                          event.dataTransfer.setData('application/flowforge-node', definition.type)
-                        }
-                        onClick={() =>
-                          useEditorStore.getState().addNode(definition.type, {
-                            x: 100 + graph.nodes.length * 35,
-                            y: 100 + graph.nodes.length * 35,
-                          })
-                        }
-                      >
-                        {definition.displayName}
-                      </button>
-                    ))}
-                </section>
-              ))}
-            </aside>
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 2,
+              gridTemplateColumns: { xs: '1fr', xl: '12rem minmax(0, 1fr) 20rem' },
+              alignItems: 'start',
+            }}
+          >
+            <Paper component="aside" variant="outlined" aria-label="Node palette" sx={{ p: 1.5 }}>
+              <Stack spacing={2}>
+                <Typography variant="h3" component="h2">
+                  Nodes
+                </Typography>
+                {(['trigger', 'action', 'logic', 'utility'] as const).map((category) => (
+                  <Stack component="section" key={category} spacing={1}>
+                    <Typography
+                      variant="caption"
+                      component="h3"
+                      color="text.secondary"
+                      sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}
+                    >
+                      {category}
+                    </Typography>
+                    {builtInNodeTypes
+                      .filter((definition) => definition.category === category)
+                      .map((definition) => (
+                        <Button
+                          key={definition.type}
+                          variant="outlined"
+                          color="inherit"
+                          fullWidth
+                          draggable={!readOnly}
+                          disabled={readOnly}
+                          title={definition.description}
+                          sx={{
+                            minHeight: 44,
+                            justifyContent: 'flex-start',
+                            textAlign: 'left',
+                            borderColor: 'divider',
+                            fontWeight: 400,
+                          }}
+                          onDragStart={(event) =>
+                            event.dataTransfer.setData(
+                              'application/flowforge-node',
+                              definition.type,
+                            )
+                          }
+                          onClick={() =>
+                            useEditorStore.getState().addNode(definition.type, {
+                              x: 100 + graph.nodes.length * 35,
+                              y: 100 + graph.nodes.length * 35,
+                            })
+                          }
+                        >
+                          {definition.displayName}
+                        </Button>
+                      ))}
+                  </Stack>
+                ))}
+              </Stack>
+            </Paper>
             <WorkflowCanvas
               readOnly={readOnly}
               issues={validation.issues}
               runStatuses={runStatuses}
             />
             {selected && !readOnly ? (
-              <div className="space-y-4">
+              <Stack spacing={2}>
                 <ConfigPanel
                   key={`${selected.id}:${selected.name}:${JSON.stringify(selected.config)}`}
                   node={selected}
@@ -359,82 +411,70 @@ export function EditorPage() {
                     }
                   />
                 )}
-              </div>
+              </Stack>
             ) : (
-              <aside className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
-                {selected ? `Selected: ${selected.name}` : 'Select a node to configure it.'}
-              </aside>
+              <Paper component="aside" variant="outlined" sx={{ p: 2 }}>
+                <Typography variant="body2" color="text.secondary">
+                  {selected ? `Selected: ${selected.name}` : 'Select a node to configure it.'}
+                </Typography>
+              </Paper>
             )}
-          </div>
+          </Box>
           <IssuesPanel issues={validation.issues} graph={graph} />
         </>
       )}
-      {blocker.state === 'blocked' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Unsaved changes"
-          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4"
-        >
-          <div className="max-w-md space-y-4 rounded-lg bg-card p-6 text-card-foreground">
-            <h2 className="text-lg font-semibold">Unsaved changes</h2>
-            <p>Leave this page and discard changes to the draft?</p>
-            <div className="flex gap-3">
-              <button type="button" className={actionClass} onClick={() => blocker.reset()}>
-                Keep editing
-              </button>
-              <button
-                type="button"
-                className="min-h-12 rounded border px-3"
-                onClick={() => blocker.proceed()}
-              >
-                Discard and leave
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {conflict !== null && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Revision conflict"
-          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4"
-        >
-          <div className="max-w-md space-y-4 rounded-lg bg-card p-6 text-card-foreground">
-            <h2 className="text-lg font-semibold">Draft changed elsewhere</h2>
-            <p>
-              The server is at revision {conflict}. Reload its latest draft or overwrite it with
-              your current changes.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                className={actionClass}
-                disabled={busy}
-                onClick={() => void reloadLatest()}
-              >
-                Load latest
-              </button>
-              <button
-                type="button"
-                className="min-h-12 rounded border px-3"
-                disabled={busy || conflict < 1}
-                onClick={() => void save(conflict)}
-              >
-                Overwrite with my draft
-              </button>
-              <button
-                type="button"
-                className="min-h-12 rounded border px-3"
-                onClick={() => setConflict(null)}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      <Dialog
+        open={blocker.state === 'blocked'}
+        onClose={() => blocker.reset?.()}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Unsaved changes</DialogTitle>
+        <DialogContent>
+          <DialogContentText>Leave this page and discard changes to the draft?</DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button variant="contained" onClick={() => blocker.reset?.()}>
+            Keep editing
+          </Button>
+          <Button variant="outlined" color="inherit" onClick={() => blocker.proceed?.()}>
+            Discard and leave
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog
+        open={conflict !== null}
+        onClose={() => setConflict(null)}
+        maxWidth="sm"
+        fullWidth
+        slotProps={{
+          // Keeps the dialog's accessible name; the heading says what happened.
+          paper: { 'aria-label': 'Revision conflict', 'aria-labelledby': undefined },
+        }}
+      >
+        <DialogTitle>Draft changed elsewhere</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            The server is at revision {conflict}. Reload its latest draft or overwrite it with your
+            current changes.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ flexWrap: 'wrap' }}>
+          <Button variant="contained" disabled={busy} onClick={() => void reloadLatest()}>
+            Load latest
+          </Button>
+          <Button
+            variant="outlined"
+            disabled={busy || conflict === null || conflict < 1}
+            onClick={() => conflict !== null && void save(conflict)}
+          >
+            Overwrite with my draft
+          </Button>
+          <Button variant="outlined" color="inherit" onClick={() => setConflict(null)}>
+            Cancel
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Stack>
   );
 }

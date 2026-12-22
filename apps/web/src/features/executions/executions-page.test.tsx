@@ -73,7 +73,9 @@ describe('ExecutionsPage', () => {
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
     expect(apiMock).toHaveBeenCalledWith(expect.stringContaining('cursor=c50'));
 
-    await userEvent.selectOptions(screen.getByLabelText('Status'), 'FAILED');
+    // MUI Select is a combobox with a listbox, not a native <select>.
+    await userEvent.click(screen.getByRole('combobox', { name: /Status/ }));
+    await userEvent.click(screen.getByRole('option', { name: 'Failed' }));
     await waitFor(() =>
       expect(apiMock).toHaveBeenCalledWith(expect.stringContaining('status=FAILED')),
     );

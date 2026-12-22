@@ -1,5 +1,5 @@
 import {
-  Link,
+  Link as RouterLink,
   Navigate,
   Outlet,
   useLocation,
@@ -8,6 +8,11 @@ import {
   type To,
 } from 'react-router';
 import { type ReactNode } from 'react';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Link from '@mui/material/Link';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import {
   forgotPasswordRequestSchema,
   loginRequestSchema,
@@ -20,64 +25,157 @@ import { useAuth } from './auth-provider';
 import { AppLoading } from '@/components/app-loading';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 
-const linkClass = 'font-medium text-primary underline-offset-4 hover:underline';
-
 const PREVIEW_NODES = [
-  { label: 'Webhook received', detail: 'POST /orders', tone: 'bg-sky-400' },
-  { label: 'Transform data', detail: 'Pick total and email', tone: 'bg-violet-400' },
-  { label: 'Send email', detail: 'Order confirmation', tone: 'bg-emerald-400' },
+  { label: 'Webhook received', detail: 'POST /orders', tone: '#38bdf8' },
+  { label: 'Transform data', detail: 'Pick total and email', tone: '#a78bfa' },
+  { label: 'Send email', detail: 'Order confirmation', tone: '#34d399' },
 ];
+
+/** A link to a route, styled as a primary text link. */
+function TextLink({ to, children }: { to: To; children: ReactNode }) {
+  return (
+    <Link component={RouterLink} to={to} underline="hover" sx={{ fontWeight: 500 }}>
+      {children}
+    </Link>
+  );
+}
+
+/** Centred small text below an auth form, holding a link. */
+function AuthFooter({ children }: { children: ReactNode }) {
+  return (
+    <Typography variant="body2" sx={{ textAlign: 'center' }}>
+      {children}
+    </Typography>
+  );
+}
+
+const glass = 'rgba(255,255,255,0.15)';
 
 /** Decorative product panel beside the auth forms on wide screens. */
 function AuthShowcase() {
   return (
-    <div className="relative hidden overflow-hidden bg-primary p-10 text-primary-foreground lg:flex lg:flex-col lg:justify-between">
-      <div
+    <Box
+      sx={{
+        position: 'relative',
+        display: { xs: 'none', lg: 'flex' },
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        overflow: 'hidden',
+        p: 5,
+        bgcolor: 'primary.main',
+        color: 'primary.contrastText',
+      }}
+    >
+      <Box
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.18),transparent_45%),radial-gradient(circle_at_80%_80%,rgba(255,255,255,0.12),transparent_40%)]"
+        sx={{
+          pointerEvents: 'none',
+          position: 'absolute',
+          inset: 0,
+          background:
+            'radial-gradient(circle at 20% 20%, rgba(255,255,255,0.18), transparent 45%), radial-gradient(circle at 80% 80%, rgba(255,255,255,0.12), transparent 40%)',
+        }}
       />
-      <Link to="/" className="relative flex items-center gap-2 text-lg font-semibold">
-        <span className="rounded-lg bg-white/15 p-1.5">
-          <img src="/favicon.svg" alt="" className="size-6" />
-        </span>
+      <Link
+        component={RouterLink}
+        to="/"
+        color="inherit"
+        underline="none"
+        sx={{
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          fontSize: '1.125rem',
+          fontWeight: 600,
+        }}
+      >
+        <Box component="span" sx={{ display: 'flex', borderRadius: 2, bgcolor: glass, p: 0.75 }}>
+          <img src="/favicon.svg" alt="" width={24} height={24} />
+        </Box>
         FlowForge
       </Link>
-      <div className="relative space-y-8">
-        <div className="space-y-3">
-          <p className="text-3xl leading-tight font-semibold tracking-tight">
+      <Stack spacing={4} sx={{ position: 'relative' }}>
+        <Stack spacing={1.5}>
+          <Typography
+            sx={{
+              fontSize: '1.875rem',
+              lineHeight: 1.25,
+              fontWeight: 600,
+              letterSpacing: '-0.02em',
+            }}
+          >
             Automate the busywork.
             <br />
             Watch every step run.
-          </p>
-          <p className="max-w-md text-primary-foreground/80">
+          </Typography>
+          <Typography sx={{ maxWidth: 448, opacity: 0.8 }}>
             Connect webhooks, schedules, HTTP requests and email on a visual canvas, then follow
             each run live.
-          </p>
-        </div>
-        <ol aria-hidden className="max-w-sm space-y-3">
+          </Typography>
+        </Stack>
+        <Box component="ol" aria-hidden sx={{ maxWidth: 384, m: 0, p: 0, listStyle: 'none' }}>
           {PREVIEW_NODES.map((node, index) => (
-            <li key={node.label} className="relative">
-              <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-                <span className={'size-2.5 rounded-full ' + node.tone} />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{node.label}</p>
-                  <p className="text-xs text-primary-foreground/70">{node.detail}</p>
-                </div>
-                <span className="ml-auto rounded-full bg-white/15 px-2 py-0.5 text-[11px]">
+            <li key={node.label}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1.5,
+                  borderRadius: 3,
+                  border: '1px solid ' + glass,
+                  bgcolor: 'rgba(255,255,255,0.1)',
+                  backdropFilter: 'blur(8px)',
+                  px: 2,
+                  py: 1.5,
+                }}
+              >
+                <Box
+                  component="span"
+                  sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: node.tone }}
+                />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                    {node.label}
+                  </Typography>
+                  <Typography variant="caption" component="p" sx={{ opacity: 0.7 }}>
+                    {node.detail}
+                  </Typography>
+                </Box>
+                <Box
+                  component="span"
+                  sx={{
+                    ml: 'auto',
+                    borderRadius: 999,
+                    bgcolor: glass,
+                    px: 1,
+                    py: 0.25,
+                    fontSize: 11,
+                  }}
+                >
                   Success
-                </span>
-              </div>
+                </Box>
+              </Box>
               {index < PREVIEW_NODES.length - 1 && (
-                <span className="ml-[1.3rem] block h-3 w-px bg-white/30" />
+                <Box
+                  component="span"
+                  sx={{
+                    display: 'block',
+                    ml: '1.3rem',
+                    height: 12,
+                    width: '1px',
+                    bgcolor: 'rgba(255,255,255,0.3)',
+                  }}
+                />
               )}
             </li>
           ))}
-        </ol>
-      </div>
-      <p className="relative text-sm text-primary-foreground/70">
+        </Box>
+      </Stack>
+      <Typography variant="body2" sx={{ position: 'relative', opacity: 0.7 }}>
         Signed webhooks · Cron schedules · Encrypted credentials
-      </p>
-    </div>
+      </Typography>
+    </Box>
   );
 }
 
@@ -87,9 +185,9 @@ export function RequireAuth() {
   if (loading) return <AppLoading />;
   if (error)
     return (
-      <p role="alert" className="p-8">
+      <Box role="alert" sx={{ p: 4 }}>
         {error}
-      </p>
+      </Box>
     );
   if (!session)
     return (
@@ -111,25 +209,67 @@ export function AuthLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
+    <Box
+      sx={{
+        display: 'grid',
+        minHeight: '100vh',
+        gridTemplateColumns: { lg: '1fr 1fr' },
+        bgcolor: 'background.default',
+      }}
+    >
       <AuthShowcase />
-      <main className="relative flex flex-col px-6 py-8 sm:px-10">
-        <div className="flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 font-semibold lg:invisible">
-            <img src="/favicon.svg" alt="" className="size-7" />
+      <Box
+        component="main"
+        sx={{
+          position: 'relative',
+          display: 'flex',
+          flexDirection: 'column',
+          px: { xs: 3, sm: 5 },
+          py: 4,
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Link
+            component={RouterLink}
+            to="/"
+            color="inherit"
+            underline="none"
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
+              fontWeight: 600,
+              visibility: { lg: 'hidden' },
+            }}
+          >
+            <img src="/favicon.svg" alt="" width={28} height={28} />
             FlowForge
           </Link>
           <ThemeToggle />
-        </div>
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center space-y-6 py-10">
-          <div className="space-y-1.5">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            {description && <p className="text-sm text-muted-foreground">{description}</p>}
-          </div>
+        </Box>
+        <Stack
+          spacing={3}
+          sx={{
+            mx: 'auto',
+            width: '100%',
+            maxWidth: 384,
+            flex: 1,
+            justifyContent: 'center',
+            py: 5,
+          }}
+        >
+          <Box>
+            <Typography variant="h1">{title}</Typography>
+            {description && (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+                {description}
+              </Typography>
+            )}
+          </Box>
           {children}
-        </div>
-      </main>
-    </div>
+        </Stack>
+      </Box>
+    </Box>
   );
 }
 
@@ -196,22 +336,25 @@ export function SignInPage({ register = false }: { register?: boolean }) {
           required
         />
         {!register && (
-          <div className="-mt-2 text-right text-sm">
-            <Link to="/forgot-password" className={linkClass}>
-              Forgot password?
-            </Link>
-          </div>
+          <Typography variant="body2" sx={{ mt: -1.5, textAlign: 'right' }}>
+            <TextLink to="/forgot-password">Forgot password?</TextLink>
+          </Typography>
         )}
       </ActionForm>
-      <nav aria-label="Account" className="text-center text-sm text-muted-foreground">
+      <Typography
+        component="nav"
+        aria-label="Account"
+        variant="body2"
+        color="text.secondary"
+        sx={{ textAlign: 'center' }}
+      >
         {register ? 'Already have an account? ' : "Don't have an account? "}
-        <Link
+        <TextLink
           to={(register ? '/login' : '/register') + '?next=' + encodeURIComponent(String(next))}
-          className={linkClass}
         >
           {register ? 'Sign in' : 'Create an account'}
-        </Link>
-      </nav>
+        </TextLink>
+      </Typography>
     </AuthLayout>
   );
 }
@@ -244,11 +387,9 @@ export function ForgotPasswordPage() {
           required
         />
       </ActionForm>
-      <p className="text-center text-sm">
-        <Link to="/login" className={linkClass}>
-          Back to sign in
-        </Link>
-      </p>
+      <AuthFooter>
+        <TextLink to="/login">Back to sign in</TextLink>
+      </AuthFooter>
     </AuthLayout>
   );
 }
@@ -262,7 +403,9 @@ export function ResetPasswordPage() {
       description="Pick a password you do not use on any other site."
     >
       {!params.get('token') ? (
-        <p role="alert">This link is incomplete. Request a new reset link.</p>
+        <Alert severity="error" role="alert">
+          This link is incomplete. Request a new reset link.
+        </Alert>
       ) : (
         <ActionForm
           plain
@@ -292,11 +435,9 @@ export function ResetPasswordPage() {
           />
         </ActionForm>
       )}
-      <p className="text-center text-sm">
-        <Link to="/forgot-password" className={linkClass}>
-          Request a new link
-        </Link>
-      </p>
+      <AuthFooter>
+        <TextLink to="/forgot-password">Request a new link</TextLink>
+      </AuthFooter>
     </AuthLayout>
   );
 }
@@ -307,7 +448,9 @@ export function VerifyEmailPage() {
   return (
     <AuthLayout title="Verify your email" description="One click and your account is ready.">
       {!params.get('token') ? (
-        <p role="alert">This verification link is incomplete.</p>
+        <Alert severity="error" role="alert">
+          This verification link is incomplete.
+        </Alert>
       ) : (
         <ActionForm
           plain
@@ -324,16 +467,14 @@ export function VerifyEmailPage() {
             return 'Email verified. You can now create workspaces.';
           }}
         >
-          <p className="text-sm text-muted-foreground">
+          <Typography variant="body2" color="text.secondary">
             Confirm to finish verifying your email address.
-          </p>
+          </Typography>
         </ActionForm>
       )}
-      <p className="text-center text-sm">
-        <Link to="/" className={linkClass}>
-          Continue to FlowForge
-        </Link>
-      </p>
+      <AuthFooter>
+        <TextLink to="/">Continue to FlowForge</TextLink>
+      </AuthFooter>
     </AuthLayout>
   );
 }

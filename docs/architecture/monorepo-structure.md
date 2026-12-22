@@ -36,7 +36,8 @@ flowforge/
 │   │   ├── src/
 │   │   │   ├── app/                # Router, providers, layouts, error boundaries
 │   │   │   ├── components/
-│   │   │   │   ├── ui/             # shadcn/ui generated components
+│   │   │   │   ├── ui/             # Small helpers on top of MUI (skeletons)
+│   │   │   │   ├── theme/          # MUI theme, light/dark mode provider and toggle
 │   │   │   │   └── common/         # App-wide components (EmptyState, PageHeader, ...)
 │   │   │   ├── features/           # One folder per feature area
 │   │   │   │   ├── auth/

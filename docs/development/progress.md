@@ -361,6 +361,11 @@ All planning documents are done; see [docs/README.md](../README.md) for the list
 - No screenshots or GIFs: browser and computer use are excluded in this project (ADR-0009). The README explains the product in text and a diagram instead.
 - No demo link yet: it follows from the Phase 15 owner setup.
 
+## After Phase 16: UI refresh and MUI
+
+- Header, loading states (app loading screen, skeletons), Workflows page, sign-in pages, modals, breadcrumbs and Settings were redesigned after owner review.
+- The web app moved from Tailwind CSS and shadcn/ui to MUI ([ADR-0010](../architecture/decisions/0010-mui-component-library.md)). All 64 web tests pass, with web line coverage at 63.7 %.
+
 ## Open items
 
 - Set up the VPS, domain and the `DEPLOY_*` repository settings, then run the Deploy workflow (Phase 15 acceptance: demo reachable over HTTPS).

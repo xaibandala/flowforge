@@ -16,6 +16,10 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
+import { useTheme as useMuiTheme } from '@mui/material/styles';
 import { getNodeDefinition, nodeOutputs } from '@flowforge/nodes';
 import type {
   NodeExecutionStatusName,
@@ -49,15 +53,35 @@ const RUN_STATUS_LABEL: Record<NodeExecutionStatusName, string> = {
   SKIPPED: 'Skipped',
   CANCELLED: 'Cancelled',
 };
-const RUN_STATUS_CLASS: Record<NodeExecutionStatusName, string> = {
-  PENDING: 'bg-muted text-muted-foreground',
-  RUNNING: 'bg-sky-200 text-sky-950 dark:bg-sky-800 dark:text-sky-50',
-  WAITING: 'bg-violet-200 text-violet-950 dark:bg-violet-800 dark:text-violet-50',
-  SUCCESS: 'bg-emerald-200 text-emerald-950 dark:bg-emerald-800 dark:text-emerald-50',
-  FAILED: 'bg-destructive text-white',
-  SKIPPED: 'bg-muted text-muted-foreground',
-  CANCELLED: 'bg-amber-200 text-amber-950 dark:bg-amber-800 dark:text-amber-50',
+
+/** Badge colours: a palette key (filled with its main/contrastText), or null for a muted badge. */
+const RUN_STATUS_TONE: Record<
+  NodeExecutionStatusName,
+  'info' | 'secondary' | 'success' | 'error' | 'warning' | null
+> = {
+  PENDING: null,
+  RUNNING: 'info',
+  WAITING: 'secondary',
+  SUCCESS: 'success',
+  FAILED: 'error',
+  SKIPPED: null,
+  CANCELLED: 'warning',
 };
+
+const toneSx = (tone: 'info' | 'secondary' | 'success' | 'error' | 'warning' | null) =>
+  tone
+    ? { bgcolor: `${tone}.main`, color: `${tone}.contrastText` }
+    : { bgcolor: 'action.selected', color: 'text.secondary' };
+
+const badgeSx = {
+  position: 'absolute',
+  right: 8,
+  px: 1,
+  borderRadius: 999,
+  fontSize: '0.75rem',
+  fontWeight: 600,
+  lineHeight: '1.25rem',
+} as const;
 
 function WorkflowNode({ data, selected }: NodeProps<CanvasNode>) {
   const definition = getNodeDefinition(data.nodeType);
@@ -67,42 +91,56 @@ function WorkflowNode({ data, selected }: NodeProps<CanvasNode>) {
     ...(data.settings.onError === 'route' ? [{ id: 'error', label: 'Error' }] : []),
   ];
   return (
-    <div
-      className={
-        'relative min-w-48 rounded-lg border-2 bg-card px-4 py-3 text-card-foreground shadow-sm ' +
-        (selected ? 'border-primary' : data.errors ? 'border-destructive' : 'border-border')
-      }
+    <Paper
+      elevation={1}
+      sx={{
+        position: 'relative',
+        minWidth: 192,
+        px: 2,
+        py: 1.5,
+        border: 2,
+        borderColor: selected ? 'primary.main' : data.errors ? 'error.main' : 'divider',
+      }}
     >
       {(data.errors > 0 || data.warnings > 0) && (
-        <span
-          className={
-            'absolute -top-3 right-2 rounded-full px-2 text-xs font-semibold ' +
-            (data.errors
-              ? 'bg-destructive text-white'
-              : 'bg-amber-200 text-amber-950 dark:bg-amber-800 dark:text-amber-50')
-          }
+        <Box
+          component="span"
+          sx={{ ...badgeSx, top: -12, ...toneSx(data.errors ? 'error' : 'warning') }}
         >
           {data.errors
             ? `${data.errors} ${data.errors === 1 ? 'error' : 'errors'}`
             : `${data.warnings} ${data.warnings === 1 ? 'warning' : 'warnings'}`}
-        </span>
+        </Box>
       )}
       {data.runStatus && (
-        <span
+        <Box
+          component="span"
           data-testid="run-status"
-          className={
-            'absolute -bottom-3 left-2 rounded-full px-2 text-xs font-semibold ' +
-            RUN_STATUS_CLASS[data.runStatus]
-          }
+          sx={{
+            ...badgeSx,
+            right: 'auto',
+            left: 8,
+            bottom: -12,
+            ...toneSx(RUN_STATUS_TONE[data.runStatus]),
+          }}
         >
           {RUN_STATUS_LABEL[data.runStatus]}
-        </span>
+        </Box>
       )}
-      <p className="text-xs uppercase tracking-wide text-muted-foreground">
+      <Typography
+        variant="caption"
+        component="p"
+        color="text.secondary"
+        sx={{ textTransform: 'uppercase', letterSpacing: '0.05em' }}
+      >
         {definition?.category ?? 'Unknown'}
-      </p>
-      <p className="font-semibold">{data.label}</p>
-      <p className="text-xs text-muted-foreground">{definition?.displayName ?? data.nodeType}</p>
+      </Typography>
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+        {data.label}
+      </Typography>
+      <Typography variant="caption" component="p" color="text.secondary">
+        {definition?.displayName ?? data.nodeType}
+      </Typography>
       {inputs.map((handle, index) => (
         <Handle
           key={handle.id}
@@ -123,7 +161,7 @@ function WorkflowNode({ data, selected }: NodeProps<CanvasNode>) {
           title={handle.label}
         />
       ))}
-    </div>
+    </Paper>
   );
 }
 
@@ -133,12 +171,15 @@ function CanvasInner({
   readOnly,
   issues,
   runStatuses,
+  height,
 }: {
   readOnly: boolean;
   issues: readonly ValidationIssue[];
   runStatuses?: Readonly<Record<string, NodeExecutionStatusName>>;
+  height?: string;
 }) {
   const { theme } = useTheme();
+  const errorColor = useMuiTheme().palette.error.main;
   const graph = useEditorStore((state) => state.graph);
   const selectedNodeId = useEditorStore((state) => state.selectedNodeId);
   const focusRequest = useEditorStore((state) => state.focusRequest);
@@ -180,13 +221,13 @@ function CanvasInner({
           type: 'smoothstep',
           ...(broken
             ? {
-                style: { stroke: 'var(--destructive)', strokeWidth: 2 },
+                style: { stroke: errorColor, strokeWidth: 2 },
                 ariaLabel: 'Invalid connection',
               }
             : {}),
         };
       }),
-    [graph.edges, issues],
+    [graph.edges, issues, errorColor],
   );
   useEffect(() => flow.setNodes(graphNodes), [flow, graphNodes]);
   useEffect(() => flow.setEdges(graphEdges), [flow, graphEdges]);
@@ -215,8 +256,13 @@ function CanvasInner({
       );
   }
   return (
-    <div
-      className="h-[min(65vh,48rem)] min-h-[32rem] overflow-hidden rounded-lg border bg-card"
+    <Paper
+      variant="outlined"
+      sx={{
+        height: height ?? 'min(65vh, 48rem)',
+        minHeight: height ? undefined : '32rem',
+        overflow: 'hidden',
+      }}
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => {
         event.preventDefault();
@@ -256,7 +302,7 @@ function CanvasInner({
         <Controls />
         <MiniMap pannable zoomable />
       </ReactFlow>
-    </div>
+    </Paper>
   );
 }
 
@@ -264,14 +310,17 @@ export function WorkflowCanvas({
   readOnly = false,
   issues = [],
   runStatuses,
+  height,
 }: {
   readOnly?: boolean;
   issues?: readonly ValidationIssue[];
   runStatuses?: Readonly<Record<string, NodeExecutionStatusName>>;
+  /** Fixed canvas height (CSS length); defaults to most of the viewport. */
+  height?: string;
 }) {
   return (
     <ReactFlowProvider>
-      <CanvasInner readOnly={readOnly} issues={issues} runStatuses={runStatuses} />
+      <CanvasInner readOnly={readOnly} issues={issues} runStatuses={runStatuses} height={height} />
     </ReactFlowProvider>
   );
 }

@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link as RouterLink } from 'react-router';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { FlaskConical, Play } from 'lucide-react';
 import { FINISHED_EXECUTION_STATUSES, type NodeExecutionStatusName } from '@flowforge/shared-types';
 import { ApiRequestError, api } from '@/lib/api';
 import { LogList } from '@/features/executions/log-list';
@@ -82,102 +90,111 @@ export function RunPanel({
   const failedNodes = execution?.nodes.filter((node) => node.error) ?? [];
 
   return (
-    <section aria-label="Run" className="space-y-3 rounded-lg border bg-card p-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="font-semibold">Run</h2>
-        {canRun && (
-          <>
-            <button
-              type="button"
-              className="min-h-11 rounded border px-3 disabled:opacity-50"
-              disabled={starting}
-              onClick={() => void start('TEST')}
-            >
-              Test run
-            </button>
-            <button
-              type="button"
-              className="min-h-11 rounded border px-3 disabled:opacity-50"
-              disabled={starting || !published}
-              title={published ? 'Runs the published version' : 'Publish the workflow first'}
-              onClick={() => void start('MANUAL')}
-            >
-              Run published
-            </button>
-          </>
-        )}
-        {execution && !finished && canRun && (
-          <button
-            type="button"
-            className="min-h-11 rounded border px-3"
-            onClick={() => void act('cancel')}
-          >
-            Cancel
-          </button>
-        )}
-        {execution &&
-          (execution.status === 'FAILED' || execution.status === 'CANCELLED') &&
-          canRun && (
-            <button
-              type="button"
-              className="min-h-11 rounded border px-3"
-              onClick={() => void act('retry')}
-            >
-              Retry
-            </button>
+    <Paper component="section" variant="outlined" aria-label="Run" sx={{ p: 2 }}>
+      <Stack spacing={1.5}>
+        <Stack
+          direction="row"
+          spacing={1.5}
+          useFlexGap
+          sx={{ flexWrap: 'wrap', alignItems: 'center' }}
+        >
+          <Typography variant="h3" component="h2">
+            Run
+          </Typography>
+          {canRun && (
+            <>
+              <Button
+                variant="outlined"
+                startIcon={<FlaskConical size={16} />}
+                disabled={starting}
+                onClick={() => void start('TEST')}
+              >
+                Test run
+              </Button>
+              {/* A disabled button gets no pointer events, so the hint sits on a wrapper. */}
+              <Box
+                component="span"
+                title={published ? 'Runs the published version' : 'Publish the workflow first'}
+                sx={{ display: 'inline-flex' }}
+              >
+                <Button
+                  variant="outlined"
+                  startIcon={<Play size={16} />}
+                  disabled={starting || !published}
+                  onClick={() => void start('MANUAL')}
+                >
+                  Run published
+                </Button>
+              </Box>
+            </>
           )}
-      </div>
-      <p role="status" className="text-sm">
-        {starting
-          ? 'Starting...'
-          : execution
-            ? `${execution.mode === 'TEST' ? 'Test run' : 'Run'} ${execution.status.toLowerCase()}` +
-              (execution.durationMs !== null ? ` in ${execution.durationMs} ms` : '') +
-              (execution.status === 'WAITING' && execution.resumeAt
-                ? `, resumes at ${new Date(execution.resumeAt).toLocaleTimeString()}`
-                : '')
-            : executionId
-              ? 'Loading run...'
-              : 'No run yet.'}
-      </p>
-      {message && (
-        <p role="alert" className="text-sm text-destructive">
-          {message}
-        </p>
-      )}
-      {execution?.errorMessage && (
-        <p className="text-sm text-destructive">
-          {execution.errorCode}: {execution.errorMessage}
-        </p>
-      )}
-      {executionId && (
-        <p className="text-xs text-muted-foreground">
-          {connected ? 'Live' : 'Reconnecting… (checking every few seconds)'} ·{' '}
-          <Link to={`/executions/${executionId}`} className="underline">
-            Open details
-          </Link>
-        </p>
-      )}
-      {failedNodes.length > 0 && (
-        <ul className="space-y-1 text-sm">
-          {failedNodes.map((node) => (
-            <li key={node.nodeId}>
-              <span className="font-medium">
-                {execution?.graph.nodes.find((item) => item.id === node.nodeId)?.name ??
-                  node.nodeId}
-              </span>
-              : {node.error?.code} {node.error?.message}
-            </li>
-          ))}
-        </ul>
-      )}
-      {executionId && (
-        <details open className="text-sm">
-          <summary className="cursor-pointer font-medium">Logs ({logs.length})</summary>
-          <LogList logs={logs} graph={execution?.graph} className="mt-2 max-h-56" />
-        </details>
-      )}
-    </section>
+          {execution && !finished && canRun && (
+            <Button variant="outlined" color="inherit" onClick={() => void act('cancel')}>
+              Cancel
+            </Button>
+          )}
+          {execution &&
+            (execution.status === 'FAILED' || execution.status === 'CANCELLED') &&
+            canRun && (
+              <Button variant="outlined" onClick={() => void act('retry')}>
+                Retry
+              </Button>
+            )}
+        </Stack>
+        <Typography role="status" variant="body2">
+          {starting
+            ? 'Starting...'
+            : execution
+              ? `${execution.mode === 'TEST' ? 'Test run' : 'Run'} ${execution.status.toLowerCase()}` +
+                (execution.durationMs !== null ? ` in ${execution.durationMs} ms` : '') +
+                (execution.status === 'WAITING' && execution.resumeAt
+                  ? `, resumes at ${new Date(execution.resumeAt).toLocaleTimeString()}`
+                  : '')
+              : executionId
+                ? 'Loading run...'
+                : 'No run yet.'}
+        </Typography>
+        {message && (
+          <Alert severity="error" role="alert">
+            {message}
+          </Alert>
+        )}
+        {execution?.errorMessage && (
+          <Typography variant="body2" color="error">
+            {execution.errorCode}: {execution.errorMessage}
+          </Typography>
+        )}
+        {executionId && (
+          <Typography variant="caption" component="p" color="text.secondary">
+            {connected ? 'Live' : 'Reconnecting… (checking every few seconds)'} ·{' '}
+            <Link component={RouterLink} to={`/executions/${executionId}`}>
+              Open details
+            </Link>
+          </Typography>
+        )}
+        {failedNodes.length > 0 && (
+          <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', typography: 'body2' }}>
+            {failedNodes.map((node) => (
+              <li key={node.nodeId}>
+                <Box component="span" sx={{ fontWeight: 500 }}>
+                  {execution?.graph.nodes.find((item) => item.id === node.nodeId)?.name ??
+                    node.nodeId}
+                </Box>
+                : {node.error?.code} {node.error?.message}
+              </li>
+            ))}
+          </Box>
+        )}
+        {executionId && (
+          <Box component="details" open sx={{ typography: 'body2' }}>
+            <Box component="summary" sx={{ cursor: 'pointer', fontWeight: 500, mb: 1 }}>
+              Logs ({logs.length})
+            </Box>
+            <LogList logs={logs} graph={execution?.graph} maxHeight="14rem" />
+          </Box>
+        )}
+      </Stack>
+    </Paper>
   );
 }
 

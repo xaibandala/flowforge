@@ -1,10 +1,18 @@
-import { useId, useState } from 'react';
-import { useForm, useWatch, type Resolver } from 'react-hook-form';
+import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { getNodeDefinition } from '@flowforge/nodes';
 import type { ValidationIssue, WorkflowGraph } from '@flowforge/shared-types';
-import { actionClass, controlClass } from '@/components/common/forms';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { CronPreview, TIME_ZONES } from './cron-preview';
 
 type GraphNode = WorkflowGraph['nodes'][number];
@@ -75,181 +83,239 @@ export function ConfigPanel({
   const {
     register,
     handleSubmit,
-    control,
+    control: formControl,
     formState: { errors, isSubmitting },
   } = useForm<Record<string, unknown>>({
     resolver: zodResolver(schema) as unknown as Resolver<Record<string, unknown>>,
     defaultValues: defaults,
   });
-  const scheduleValues = useWatch({ control, name: ['cron', 'timezone'] });
+  const scheduleValues = useWatch({ control: formControl, name: ['cron', 'timezone'] });
 
   if (!definition)
     return (
-      <aside className="rounded-lg border bg-card p-4">
-        <h2 className="font-semibold">Unknown node type</h2>
-        <p>{node.type}</p>
-      </aside>
+      <Paper component="aside" variant="outlined" sx={{ p: 2 }}>
+        <Typography variant="h3" component="h2">
+          Unknown node type
+        </Typography>
+        <Typography variant="body2">{node.type}</Typography>
+      </Paper>
     );
 
   return (
-    <aside aria-label="Node configuration" className="space-y-5 rounded-lg border bg-card p-4">
-      <div>
-        <h2 className="text-lg font-semibold">{definition.displayName}</h2>
-        <p className="text-sm text-muted-foreground">{definition.description}</p>
-      </div>
-      {issues.some((issue) => !fieldKeyOf(issue)) && (
-        <ul aria-label="Node problems" className="space-y-1 text-sm">
-          {issues
-            .filter((issue) => !fieldKeyOf(issue))
-            .map((issue, index) => (
-              <li
-                key={index}
-                className={
-                  issue.severity === 'error' ? 'text-destructive' : 'text-muted-foreground'
-                }
-              >
-                {issue.severity === 'error' ? 'Error: ' : 'Warning: '}
-                {issue.message}
-              </li>
-            ))}
-        </ul>
-      )}
-      <form
-        action="#"
-        method="post"
-        aria-label="Rename node"
-        className="space-y-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (onRename(name)) setNameError('');
-          else setNameError('Use a unique node name between 1 and 150 characters.');
-        }}
-      >
-        <label htmlFor={formId + '-name'} className="block text-sm font-medium">
-          Node name
-        </label>
-        <input
-          id={formId + '-name'}
-          name="nodeName"
-          className={controlClass}
-          value={name}
-          maxLength={150}
-          required
-          onChange={(event) => setName(event.target.value)}
-        />
-        {nameError && (
-          <p role="alert" className="text-sm text-destructive">
-            {nameError}
-          </p>
+    <Paper component="aside" variant="outlined" aria-label="Node configuration" sx={{ p: 2 }}>
+      <Stack spacing={2.5}>
+        <Box>
+          <Typography variant="h2">{definition.displayName}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {definition.description}
+          </Typography>
+        </Box>
+        {issues.some((issue) => !fieldKeyOf(issue)) && (
+          <Box
+            component="ul"
+            aria-label="Node problems"
+            sx={{ m: 0, p: 0, listStyle: 'none', typography: 'body2' }}
+          >
+            {issues
+              .filter((issue) => !fieldKeyOf(issue))
+              .map((issue, index) => (
+                <Box
+                  component="li"
+                  key={index}
+                  sx={{ color: issue.severity === 'error' ? 'error.main' : 'text.secondary' }}
+                >
+                  {issue.severity === 'error' ? 'Error: ' : 'Warning: '}
+                  {issue.message}
+                </Box>
+              ))}
+          </Box>
         )}
-        <button type="submit" className="min-h-12 rounded border px-3">
-          Rename node
-        </button>
-      </form>
-      {!!fields.length && (
-        <form
+        <Stack
+          component="form"
           action="#"
           method="post"
-          aria-label="Configure node"
-          className="space-y-4"
-          onSubmit={handleSubmit((value) => {
-            const parsed = definition.configSchema.parse(value) as Record<string, unknown>;
-            onConfig(parsed);
-            setMessage('Node configuration saved to the draft.');
-          })}
+          aria-label="Rename node"
+          spacing={1}
+          sx={{ alignItems: 'flex-start' }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (onRename(name)) setNameError('');
+            else setNameError('Use a unique node name between 1 and 150 characters.');
+          }}
         >
-          {fields.map((field) => {
-            const id = formId + '-' + field.key;
-            const saved = issues.find((issue) => fieldKeyOf(issue) === field.key)?.message;
-            // Form errors (unapplied input) win over issues in the saved draft.
-            const error = errors[field.key]?.message ?? saved;
-            return (
-              <div key={field.key} className="space-y-1.5">
-                <label htmlFor={id} className="block text-sm font-medium">
-                  {field.label}
-                </label>
-                {field.description && (
-                  <p id={id + '-hint'} className="text-sm text-muted-foreground">
-                    {field.description}
-                  </p>
-                )}
-                {field.kind === 'checkbox' ? (
-                  <input
-                    id={id}
-                    type="checkbox"
-                    {...register(field.key)}
-                    aria-invalid={!!error}
-                    className="size-5 accent-primary"
-                  />
-                ) : field.kind === 'select' ? (
-                  <select
-                    id={id}
-                    {...register(field.key)}
-                    aria-invalid={!!error}
-                    className={controlClass}
-                  >
-                    {field.options?.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                ) : field.kind === 'textarea' || field.kind === 'json' ? (
-                  <textarea
-                    id={id}
-                    {...register(field.key)}
-                    aria-invalid={!!error}
-                    aria-describedby={field.description ? id + '-hint' : undefined}
-                    rows={field.kind === 'json' ? 6 : 3}
-                    className={controlClass + ' min-h-28 py-3 font-mono'}
-                  />
-                ) : (
-                  <input
-                    id={id}
-                    type={field.kind === 'number' ? 'number' : 'text'}
-                    {...register(field.key, field.kind === 'number' ? { valueAsNumber: true } : {})}
-                    aria-invalid={!!error}
-                    aria-describedby={field.description ? id + '-hint' : undefined}
-                    list={isSchedule && field.key === 'timezone' ? formId + '-zones' : undefined}
-                    className={controlClass}
-                  />
-                )}
-                {error && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {String(error)}
-                  </p>
-                )}
-              </div>
-            );
-          })}
-          {isSchedule && (
-            <>
-              <datalist id={formId + '-zones'}>
-                {TIME_ZONES.map((zone) => (
-                  <option key={zone} value={zone} />
-                ))}
-              </datalist>
-              <CronPreview
-                cron={String(scheduleValues[0] ?? '')}
-                timezone={String(scheduleValues[1] ?? '')}
-              />
-            </>
+          <TextField
+            id={formId + '-name'}
+            name="nodeName"
+            label="Node name"
+            value={name}
+            required
+            error={!!nameError}
+            onChange={(event) => setName(event.target.value)}
+            slotProps={{ htmlInput: { maxLength: 150 } }}
+          />
+          {nameError && (
+            <Typography role="alert" variant="body2" color="error">
+              {nameError}
+            </Typography>
           )}
-          <p role="status" className="text-sm">
-            {message}
-          </p>
-          <button type="submit" disabled={isSubmitting} className={actionClass}>
-            Apply configuration
-          </button>
-        </form>
-      )}
-      <button
-        type="button"
-        className="min-h-12 rounded border border-destructive px-3 text-destructive"
-        onClick={onDelete}
-      >
-        Delete node
-      </button>
-    </aside>
+          <Button type="submit" variant="outlined">
+            Rename node
+          </Button>
+        </Stack>
+        {!!fields.length && (
+          <Stack
+            component="form"
+            action="#"
+            method="post"
+            aria-label="Configure node"
+            spacing={2}
+            sx={{ alignItems: 'flex-start' }}
+            onSubmit={handleSubmit((value) => {
+              const parsed = definition.configSchema.parse(value) as Record<string, unknown>;
+              onConfig(parsed);
+              setMessage('Node configuration saved to the draft.');
+            })}
+          >
+            {fields.map((field) => {
+              const id = formId + '-' + field.key;
+              const saved = issues.find((issue) => fieldKeyOf(issue) === field.key)?.message;
+              // Form errors (unapplied input) win over issues in the saved draft.
+              const error = errors[field.key]?.message ?? saved;
+              const hint = field.description && (
+                <Typography id={id + '-hint'} variant="body2" color="text.secondary">
+                  {field.description}
+                </Typography>
+              );
+              let control: ReactNode;
+              if (field.kind === 'checkbox')
+                control = (
+                  <Controller
+                    name={field.key}
+                    control={formControl}
+                    render={({ field: { value, onChange, onBlur, ref, name: fieldName } }) => (
+                      <FormControlLabel
+                        label={field.label}
+                        control={
+                          <Checkbox
+                            id={id}
+                            name={fieldName}
+                            checked={!!value}
+                            onBlur={onBlur}
+                            onChange={(event) => onChange(event.target.checked)}
+                            slotProps={{
+                              input: {
+                                ref,
+                                'aria-invalid': !!error,
+                                'aria-describedby': field.description ? id + '-hint' : undefined,
+                              } as InputHTMLAttributes<HTMLInputElement> & { ref: typeof ref },
+                            }}
+                          />
+                        }
+                      />
+                    )}
+                  />
+                );
+              else if (field.kind === 'select')
+                control = (
+                  <Controller
+                    name={field.key}
+                    control={formControl}
+                    render={({ field: { value, onChange, onBlur, ref, name: fieldName } }) => (
+                      <TextField
+                        select
+                        id={id}
+                        label={field.label}
+                        name={fieldName}
+                        inputRef={ref}
+                        value={value ?? ''}
+                        onBlur={onBlur}
+                        onChange={onChange}
+                        error={!!error}
+                        helperText={field.description}
+                        slotProps={{
+                          inputLabel: { shrink: true },
+                          formHelperText: { id: id + '-hint' },
+                        }}
+                      >
+                        {field.options?.map((option) => (
+                          <MenuItem key={option.value} value={option.value}>
+                            {option.label}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                    )}
+                  />
+                );
+              else {
+                const { ref, ...registered } = register(
+                  field.key,
+                  field.kind === 'number' ? { valueAsNumber: true } : {},
+                );
+                const multiline = field.kind === 'textarea' || field.kind === 'json';
+                control = (
+                  <TextField
+                    id={id}
+                    label={field.label}
+                    type={field.kind === 'number' ? 'number' : 'text'}
+                    {...registered}
+                    inputRef={ref}
+                    error={!!error}
+                    helperText={field.description}
+                    multiline={multiline}
+                    minRows={multiline ? (field.kind === 'json' ? 6 : 3) : undefined}
+                    sx={multiline ? { '& textarea': { fontFamily: 'monospace' } } : undefined}
+                    slotProps={{
+                      inputLabel: { shrink: true },
+                      formHelperText: { id: id + '-hint' },
+                      htmlInput: {
+                        list:
+                          isSchedule && field.key === 'timezone' ? formId + '-zones' : undefined,
+                      },
+                    }}
+                  />
+                );
+              }
+              return (
+                <Stack key={field.key} spacing={0.75} sx={{ width: '100%' }}>
+                  {control}
+                  {field.kind === 'checkbox' && hint}
+                  {error && (
+                    <Typography role="alert" variant="body2" color="error">
+                      {String(error)}
+                    </Typography>
+                  )}
+                </Stack>
+              );
+            })}
+            {isSchedule && (
+              <>
+                <datalist id={formId + '-zones'}>
+                  {TIME_ZONES.map((zone) => (
+                    <option key={zone} value={zone} />
+                  ))}
+                </datalist>
+                <Box sx={{ width: '100%' }}>
+                  <CronPreview
+                    cron={String(scheduleValues[0] ?? '')}
+                    timezone={String(scheduleValues[1] ?? '')}
+                  />
+                </Box>
+              </>
+            )}
+            <Typography role="status" variant="body2">
+              {message}
+            </Typography>
+            <Button type="submit" variant="contained" disabled={isSubmitting}>
+              Apply configuration
+            </Button>
+          </Stack>
+        )}
+        <Box>
+          <Button variant="outlined" color="error" onClick={onDelete}>
+            Delete node
+          </Button>
+        </Box>
+      </Stack>
+    </Paper>
   );
 }

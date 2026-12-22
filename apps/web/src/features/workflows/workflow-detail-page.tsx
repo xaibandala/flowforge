@@ -1,11 +1,24 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import Checkbox from '@mui/material/Checkbox';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormGroup from '@mui/material/FormGroup';
+import FormLabel from '@mui/material/FormLabel';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { hasPermission } from '@flowforge/shared-types';
-import { ActionForm, Field, actionClass } from '@/components/common/forms';
+import { ActionForm, Field } from '@/components/common/forms';
+import { PageHeader } from '@/components/common/page-header';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { api } from '@/lib/api';
 import type { Tag, Workflow } from './types';
+import { tagOptionSx } from './create-workflow-dialog';
 import { VersionHistoryDrawer } from './version-history-drawer';
 
 export function WorkflowDetailPage() {
@@ -49,32 +62,35 @@ export function WorkflowDetailPage() {
   }
   const item = workflow.data?.data;
   return (
-    <div className="space-y-6">
-      {workflow.isPending && <p role="status">Loading workflow...</p>}
-      {workflow.error && (
-        <p role="alert" className="text-destructive">
-          {workflow.error.message}
-        </p>
-      )}
+    <Stack spacing={3}>
+      {workflow.isPending && <Typography role="status">Loading workflow...</Typography>}
+      {workflow.error && <Alert severity="error">{workflow.error.message}</Alert>}
       {item && (
         <>
-          <div>
-            <h1 className="text-2xl font-semibold">{item.name}</h1>
-            <p className="text-sm text-muted-foreground">
-              {item.status} · Draft revision {item.draftRevision}
-              {item.publishedVersion ? ` · Published v${item.publishedVersion.versionNumber}` : ''}
-            </p>
-          </div>
-          <p role="status" className="text-sm">
+          <PageHeader
+            title={item.name}
+            description={
+              <>
+                {item.status} · Draft revision {item.draftRevision}
+                {item.publishedVersion
+                  ? ` · Published v${item.publishedVersion.versionNumber}`
+                  : ''}
+              </>
+            }
+          />
+          <Typography role="status" variant="body2">
             {notice}
-          </p>
-          <div className="grid gap-6 xl:grid-cols-2">
-            {canWrite && tags.isPending && <p role="status">Loading tags...</p>}
-            {canWrite && tags.error && (
-              <p role="alert" className="text-destructive">
-                {tags.error.message}
-              </p>
-            )}
+          </Typography>
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 3,
+              alignItems: 'start',
+              gridTemplateColumns: { xs: '1fr', xl: '1fr 1fr' },
+            }}
+          >
+            {canWrite && tags.isPending && <Typography role="status">Loading tags...</Typography>}
+            {canWrite && tags.error && <Alert severity="error">{tags.error.message}</Alert>}
             {canWrite && item.status !== 'ARCHIVED' && tags.isSuccess && (
               <ActionForm
                 key={item.draftRevision}
@@ -108,106 +124,115 @@ export function WorkflowDetailPage() {
                   maxLength={1000}
                 />
                 {!!tags.data?.data.length && (
-                  <fieldset className="space-y-2">
-                    <legend className="font-medium">Tags</legend>
-                    <div className="flex flex-wrap gap-3">
+                  <FormControl component="fieldset">
+                    <FormLabel
+                      component="legend"
+                      sx={{ mb: 1, typography: 'body2', fontWeight: 500 }}
+                    >
+                      Tags
+                    </FormLabel>
+                    <FormGroup row sx={{ gap: 1 }}>
                       {tags.data.data.map((tag) => (
-                        <label key={tag.id} className="inline-flex min-h-12 items-center gap-2">
-                          <input
-                            type="checkbox"
-                            name="tagIds"
-                            value={tag.id}
-                            defaultChecked={item.tags.some((assigned) => assigned.id === tag.id)}
-                            className="size-5 accent-primary"
-                          />
-                          {tag.name}
-                        </label>
+                        <FormControlLabel
+                          key={tag.id}
+                          sx={tagOptionSx}
+                          control={
+                            <Checkbox
+                              size="small"
+                              name="tagIds"
+                              value={tag.id}
+                              defaultChecked={item.tags.some((assigned) => assigned.id === tag.id)}
+                            />
+                          }
+                          label={tag.name}
+                        />
                       ))}
-                    </div>
-                  </fieldset>
+                    </FormGroup>
+                  </FormControl>
                 )}
               </ActionForm>
             )}
-            <section
-              aria-labelledby="actions-heading"
-              className="space-y-4 rounded-lg border bg-card p-5"
-            >
-              <h2 id="actions-heading" className="text-lg font-semibold">
+            <Card component="section" aria-labelledby="actions-heading" sx={{ p: 2.5 }}>
+              <Typography id="actions-heading" variant="h2" sx={{ mb: 2 }}>
                 Actions
-              </h2>
-              <Link to={`/workflows/${workflowId}/edit`} className={actionClass}>
-                Open visual editor
-              </Link>
-              <VersionHistoryDrawer
-                base={base}
-                workspaceId={workspace!.id}
-                workflowId={workflowId!}
-                canWrite={canWrite}
-                archived={item.status === 'ARCHIVED'}
-                expectedRevision={item.draftRevision}
-                onRestored={async () => {
-                  await refresh();
-                  setNotice('A published version was copied to the draft.');
-                }}
-              />
-              {canPublish && item.status !== 'ARCHIVED' && (
-                <button
-                  type="button"
-                  className={actionClass}
-                  disabled={busy || !item.hasUnpublishedChanges}
-                  onClick={() =>
-                    void act(
-                      () =>
-                        api(base + '/publish', {
-                          method: 'POST',
-                          body: { expectedRevision: item.draftRevision },
-                        }),
-                      'Version published.',
-                    )
-                  }
+              </Typography>
+              <Stack spacing={1.5} sx={{ alignItems: 'flex-start' }}>
+                <Button
+                  component={RouterLink}
+                  to={`/workflows/${workflowId}/edit`}
+                  variant="contained"
                 >
-                  Publish draft
-                </button>
-              )}
-              {canPublish && (
-                <button
-                  type="button"
-                  className="min-h-12 rounded border px-4 disabled:opacity-50"
-                  disabled={busy}
-                  onClick={() =>
-                    void act(
-                      () =>
-                        api(base + (item.status === 'ARCHIVED' ? '/restore' : '/archive'), {
-                          method: 'POST',
-                        }),
-                      item.status === 'ARCHIVED' ? 'Workflow restored.' : 'Workflow archived.',
-                    )
-                  }
-                >
-                  {item.status === 'ARCHIVED' ? 'Restore workflow' : 'Archive workflow'}
-                </button>
-              )}
-              {canWrite && item.status !== 'ACTIVE' && (
-                <button
-                  type="button"
-                  className="min-h-12 rounded border border-destructive px-4 text-destructive disabled:opacity-50"
-                  disabled={busy}
-                  onClick={() => {
-                    if (!window.confirm(`Permanently delete ${item.name} and all its versions?`))
-                      return;
-                    void act(async () => {
-                      await api(base, { method: 'DELETE' });
-                      void navigate('/workflows');
-                    }, 'Workflow deleted.');
+                  Open visual editor
+                </Button>
+                <VersionHistoryDrawer
+                  base={base}
+                  workspaceId={workspace!.id}
+                  workflowId={workflowId!}
+                  canWrite={canWrite}
+                  archived={item.status === 'ARCHIVED'}
+                  expectedRevision={item.draftRevision}
+                  onRestored={async () => {
+                    await refresh();
+                    setNotice('A published version was copied to the draft.');
                   }}
-                >
-                  Delete workflow
-                </button>
-              )}
-            </section>
-          </div>
+                />
+                {canPublish && item.status !== 'ARCHIVED' && (
+                  <Button
+                    variant="contained"
+                    disabled={busy || !item.hasUnpublishedChanges}
+                    onClick={() =>
+                      void act(
+                        () =>
+                          api(base + '/publish', {
+                            method: 'POST',
+                            body: { expectedRevision: item.draftRevision },
+                          }),
+                        'Version published.',
+                      )
+                    }
+                  >
+                    Publish draft
+                  </Button>
+                )}
+                {canPublish && (
+                  <Button
+                    variant="outlined"
+                    disabled={busy}
+                    onClick={() =>
+                      void act(
+                        () =>
+                          api(base + (item.status === 'ARCHIVED' ? '/restore' : '/archive'), {
+                            method: 'POST',
+                          }),
+                        item.status === 'ARCHIVED' ? 'Workflow restored.' : 'Workflow archived.',
+                      )
+                    }
+                  >
+                    {item.status === 'ARCHIVED' ? 'Restore workflow' : 'Archive workflow'}
+                  </Button>
+                )}
+                {canWrite && item.status !== 'ACTIVE' && (
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    disabled={busy}
+                    onClick={() => {
+                      if (!window.confirm(`Permanently delete ${item.name} and all its versions?`))
+                        return;
+                      void act(async () => {
+                        await api(base, { method: 'DELETE' });
+                        void navigate('/workflows');
+                      }, 'Workflow deleted.');
+                    }}
+                  >
+                    Delete workflow
+                  </Button>
+                )}
+              </Stack>
+            </Card>
+          </Box>
         </>
       )}
-    </div>
+    </Stack>
   );
 }

@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import ListItemButton from '@mui/material/ListItemButton';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import {
   FINISHED_EXECUTION_STATUSES,
   hasPermission,
   type NodeExecutionDetails,
 } from '@flowforge/shared-types';
 import { PageHeader } from '@/components/common/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useEditorStore } from '@/features/editor/editor-store';
 import { WorkflowCanvas } from '@/features/editor/workflow-canvas';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
@@ -16,6 +24,17 @@ import { formatDuration, StatusBadge } from './status-badge';
 import { useLiveExecution } from './use-live-execution';
 
 const json = (value: unknown) => JSON.stringify(value, null, 2) ?? 'null';
+
+const codeBlock = {
+  m: 0,
+  p: 1,
+  maxHeight: '12rem',
+  overflow: 'auto',
+  borderRadius: 1,
+  bgcolor: 'action.hover',
+  fontFamily: 'monospace',
+  fontSize: '0.75rem',
+} as const;
 
 /** One execution (E2–E6): graph with live statuses, node input/output, logs, retry/cancel. */
 export function ExecutionDetailsPage() {
@@ -44,11 +63,19 @@ export function ExecutionDetailsPage() {
 
   if (query.isError)
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <Alert severity="error" role="alert">
         Execution not found.
-      </p>
+      </Alert>
     );
-  if (!execution) return <p className="text-sm text-muted-foreground">Loading execution…</p>;
+  if (!execution)
+    return (
+      <Box role="status">
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          Loading execution…
+        </Typography>
+        <Skeleton variant="rounded" height={448} aria-hidden />
+      </Box>
+    );
 
   const finished = FINISHED_EXECUTION_STATUSES.includes(execution.status);
   const statuses = Object.fromEntries(execution.nodes.map((item) => [item.nodeId, item.status]));
@@ -77,107 +104,137 @@ export function ExecutionDetailsPage() {
         title={execution.workflow.name}
         description={`${execution.mode.toLowerCase()} run${execution.versionNumber !== null ? ` of version ${execution.versionNumber}` : ' of the draft'} · ${new Date(execution.createdAt).toLocaleString()}`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
             <StatusBadge status={execution.status} />
-            <span className="text-sm">{formatDuration(execution.durationMs)}</span>
+            <Typography variant="body2">{formatDuration(execution.durationMs)}</Typography>
             {canRun && !finished && (
-              <button
-                type="button"
-                className="min-h-11 rounded border px-3"
-                onClick={() => void act('cancel')}
-              >
+              <Button variant="outlined" onClick={() => void act('cancel')}>
                 Cancel
-              </button>
+              </Button>
             )}
             {canRun && (execution.status === 'FAILED' || execution.status === 'CANCELLED') && (
-              <button
-                type="button"
-                className="min-h-11 rounded border px-3"
-                onClick={() => void act('retry')}
-              >
+              <Button variant="outlined" onClick={() => void act('retry')}>
                 Retry
-              </button>
+              </Button>
             )}
-            <Link
-              to={`/workflows/${execution.workflow.id}/edit`}
-              className="min-h-11 content-center underline"
-            >
+            <Button component={RouterLink} to={`/workflows/${execution.workflow.id}/edit`}>
               Open workflow
-            </Link>
-          </div>
+            </Button>
+          </Stack>
         }
       />
-      <p className="mb-3 text-xs text-muted-foreground">
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1.5 }}>
         {connected ? 'Live' : 'Reconnecting… the page reloads the run when the connection returns.'}
-      </p>
+      </Typography>
       {message && (
-        <p role="alert" className="mb-3 text-sm text-destructive">
+        <Alert severity="error" role="alert" sx={{ mb: 1.5 }}>
           {message}
-        </p>
+        </Alert>
       )}
       {execution.errorMessage && (
-        <p className="mb-3 text-sm text-destructive">
+        <Typography variant="body2" color="error" sx={{ mb: 1.5 }}>
           {execution.errorCode}: {execution.errorMessage}
-        </p>
+        </Typography>
       )}
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="h-[28rem] overflow-hidden rounded-lg border">
-          <WorkflowCanvas readOnly runStatuses={statuses} />
-        </div>
-        <section aria-label="Nodes" className="space-y-2">
-          <h2 className="font-semibold">Nodes</h2>
-          <ul className="space-y-1">
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: { xs: '1fr', xl: 'minmax(0, 1fr) 24rem' },
+        }}
+      >
+        <WorkflowCanvas readOnly runStatuses={statuses} height="28rem" />
+        <Stack component="section" aria-label="Nodes" spacing={1}>
+          <Typography variant="h3" component="h2">
+            Nodes
+          </Typography>
+          <Stack component="ul" spacing={0.5} sx={{ m: 0, p: 0, listStyle: 'none' }}>
             {execution.nodes.map((item) => (
               <li key={item.nodeId}>
-                <button
+                <ListItemButton
+                  component="button"
                   type="button"
                   aria-pressed={selected === item.nodeId}
-                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded border px-3 text-left text-sm aria-pressed:bg-accent"
+                  selected={selected === item.nodeId}
                   onClick={() => setSelected(item.nodeId)}
+                  sx={{
+                    width: '100%',
+                    minHeight: 44,
+                    textAlign: 'left',
+                    gap: 1,
+                    justifyContent: 'space-between',
+                    border: 1,
+                    borderColor: 'divider',
+                    fontSize: '0.875rem',
+                  }}
                 >
-                  <span className="truncate">{nameOf(item.nodeId)}</span>
-                  <span className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">
+                  <Box
+                    component="span"
+                    sx={{
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {nameOf(item.nodeId)}
+                  </Box>
+                  <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Typography variant="caption" color="text.secondary" component="span">
                       {formatDuration(item.durationMs)}
-                    </span>
+                    </Typography>
                     <StatusBadge status={item.status} />
-                  </span>
-                </button>
+                  </Box>
+                </ListItemButton>
               </li>
             ))}
-          </ul>
+          </Stack>
           {selected && (
-            <div className="space-y-2 text-sm">
-              <h3 className="font-medium">{nameOf(selected)}</h3>
-              {node.isPending ? (
-                <p className="text-muted-foreground">Loading node…</p>
-              ) : node.data ? (
-                <>
-                  {node.data.data.error && (
-                    <p className="text-destructive">
-                      {node.data.data.error.code}: {node.data.data.error.message}
-                    </p>
-                  )}
-                  <h4 className="font-medium">Input</h4>
-                  <pre className="max-h-48 overflow-auto rounded bg-muted p-2 text-xs">
-                    {json(node.data.data.input)}
-                  </pre>
-                  <h4 className="font-medium">Output</h4>
-                  <pre className="max-h-48 overflow-auto rounded bg-muted p-2 text-xs">
-                    {json(node.data.data.output)}
-                  </pre>
-                </>
-              ) : (
-                <p className="text-muted-foreground">No data for this node.</p>
-              )}
-            </div>
+            <Paper variant="outlined" sx={{ p: 1.5 }}>
+              <Stack spacing={1}>
+                <Typography variant="h4" component="h3">
+                  {nameOf(selected)}
+                </Typography>
+                {node.isPending ? (
+                  <Typography variant="body2" color="text.secondary">
+                    Loading node…
+                  </Typography>
+                ) : node.data ? (
+                  <>
+                    {node.data.data.error && (
+                      <Typography variant="body2" color="error">
+                        {node.data.data.error.code}: {node.data.data.error.message}
+                      </Typography>
+                    )}
+                    <Typography variant="body2" component="h4" sx={{ fontWeight: 500 }}>
+                      Input
+                    </Typography>
+                    <Box component="pre" sx={codeBlock}>
+                      {json(node.data.data.input)}
+                    </Box>
+                    <Typography variant="body2" component="h4" sx={{ fontWeight: 500 }}>
+                      Output
+                    </Typography>
+                    <Box component="pre" sx={codeBlock}>
+                      {json(node.data.data.output)}
+                    </Box>
+                  </>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    No data for this node.
+                  </Typography>
+                )}
+              </Stack>
+            </Paper>
           )}
-        </section>
-      </div>
-      <section aria-label="Execution logs" className="mt-4 space-y-2">
-        <h2 className="font-semibold">Logs</h2>
-        <LogList logs={logs} graph={execution.graph} className="max-h-80" />
-      </section>
+        </Stack>
+      </Box>
+      <Stack component="section" aria-label="Execution logs" spacing={1} sx={{ mt: 2 }}>
+        <Typography variant="h3" component="h2">
+          Logs
+        </Typography>
+        <LogList logs={logs} graph={execution.graph} maxHeight="20rem" />
+      </Stack>
     </>
   );
 }

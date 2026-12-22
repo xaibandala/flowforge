@@ -46,7 +46,7 @@ How a run flows:
 
 ```
 apps/
-  web/        React 19, Vite, React Flow, TanStack Query, Zustand, Tailwind + shadcn/ui
+  web/        React 19, Vite, React Flow, TanStack Query, Zustand, MUI
   api/        NestJS 12: REST, auth, Socket.IO gateway, webhook intake
   worker/     NestJS application context: BullMQ consumers, engine adapters, SSRF-safe HTTP, mailer
 packages/
@@ -117,9 +117,9 @@ One VPS with Docker Compose: Caddy (HTTPS), api, worker, MySQL, Redis, a mail sa
 
 ## Tech stack
 
-| Area           | Technologies                                                                                                                               |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Frontend       | React 19, TypeScript, Vite, React Flow, Tailwind CSS, shadcn/ui, Zustand, TanStack Query, React Hook Form, Zod, Socket.IO client, Recharts |
-| Backend        | Node.js 22, NestJS 12, Prisma 7, MySQL 8.4, Redis 7, BullMQ, Socket.IO, Pino, Argon2, nodemailer                                           |
-| Infrastructure | Docker, Docker Compose, Caddy, GitHub Actions, GHCR, pnpm workspaces                                                                       |
-| Testing        | Vitest, React Testing Library, Supertest                                                                                                   |
+| Area           | Technologies                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Frontend       | React 19, TypeScript, Vite, React Flow, MUI (Material UI), Zustand, TanStack Query, React Hook Form, Zod, Socket.IO client, Recharts |
+| Backend        | Node.js 22, NestJS 12, Prisma 7, MySQL 8.4, Redis 7, BullMQ, Socket.IO, Pino, Argon2, nodemailer                                     |
+| Infrastructure | Docker, Docker Compose, Caddy, GitHub Actions, GHCR, pnpm workspaces                                                                 |
+| Testing        | Vitest, React Testing Library, Supertest                                                                                             |

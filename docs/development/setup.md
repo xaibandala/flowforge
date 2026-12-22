@@ -91,7 +91,7 @@ If another project already uses a port, change it in `.env` and run `docker comp
 
 ## 6. Editor
 
-VS Code with the extensions in `.vscode/extensions.json` (ESLint, Prettier, Prisma, Tailwind CSS, Docker, Playwright, Vitest, EditorConfig). Enable format on save with Prettier.
+VS Code with the extensions in `.vscode/extensions.json` (ESLint, Prettier, Prisma, Docker, Playwright, Vitest, EditorConfig). Enable format on save with Prettier.
 
 ---
 

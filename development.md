@@ -38,8 +38,7 @@ The application should feel like a real SaaS product.
 - TypeScript
 - Vite
 - React Flow (@xyflow/react)
-- Tailwind CSS
-- shadcn/ui
+- MUI (Material UI); Tailwind CSS and shadcn/ui were used until ADR-0010
 - Zustand for state management
 - TanStack Query for server state
 - React Hook Form

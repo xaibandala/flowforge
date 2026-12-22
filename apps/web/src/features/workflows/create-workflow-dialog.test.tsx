@@ -6,25 +6,11 @@ import { CreateWorkflowDialog } from './create-workflow-dialog';
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
-  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
   setAccessToken(undefined);
 });
 
 describe('CreateWorkflowDialog', () => {
   it('submits the selected tags and closes after creating a workflow', async () => {
-    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      },
-    });
-    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.removeAttribute('open');
-      },
-    });
     const fetchMock = vi.fn(
       async (_url: string, _options?: RequestInit) =>
         new Response(JSON.stringify({ data: { id: 'workflow-1' } }), { status: 201 }),
@@ -54,6 +40,6 @@ describe('CreateWorkflowDialog', () => {
       name: 'Invoices',
       tagIds: ['tag-1'],
     });
-    expect(screen.getByRole('dialog', { hidden: true })).not.toHaveAttribute('open');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });

@@ -17,13 +17,6 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Eye, EyeOff } from 'lucide-react';
 
-/** @deprecated Tailwind classes from before the MUI migration; removed once no page uses them. */
-export const controlClass =
-  'h-10 w-full rounded-md border border-muted-foreground/40 bg-background px-3 text-sm';
-/** @deprecated See controlClass. */
-export const actionClass =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground';
-
 /** Hides content visually but keeps it for screen readers. */
 export const visuallyHidden = {
   position: 'absolute',

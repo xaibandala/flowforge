@@ -1,6 +1,13 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link as RouterLink } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import Link from '@mui/material/Link';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Typography from '@mui/material/Typography';
 import type { StatsQuery, WorkspaceStats } from '@flowforge/shared-types';
 import {
   Bar,
@@ -15,6 +22,7 @@ import {
 import { formatDuration } from '@/features/executions/status-badge';
 import { useWorkspaceLive } from '@/features/executions/use-live-execution';
 import { api } from '@/lib/api';
+import { visuallyHidden } from '@/components/common/forms';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const RANGES: { value: StatsQuery['range']; label: string }[] = [
@@ -23,16 +31,28 @@ const RANGES: { value: StatsQuery['range']; label: string }[] = [
   { value: '30d', label: '30 days' },
 ];
 
+const TILE_GRID = {
+  display: 'grid',
+  gap: 1.5,
+  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' },
+} as const;
+
 export function formatRate(rate: number | null): string {
   return rate === null ? '—' : `${Math.round(rate * 1000) / 10}%`;
 }
 
 function Tile({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-lg border bg-card p-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-    </div>
+    <Card sx={{ p: 2 }}>
+      <Typography variant="body2" color="text.secondary">
+        {label}
+      </Typography>
+      <Typography
+        sx={{ mt: 0.5, fontSize: '1.5rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
+      >
+        {value}
+      </Typography>
+    </Card>
   );
 }
 
@@ -47,48 +67,70 @@ export function StatsPanel({ workspaceId }: { workspaceId: string }) {
   const data = stats.data?.data;
 
   return (
-    <section aria-label="Statistics" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Executions</h2>
-        <div role="group" aria-label="Range" className="flex gap-1">
+    <Box
+      component="section"
+      aria-label="Statistics"
+      sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}
+    >
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1,
+        }}
+      >
+        <Typography variant="h2">Executions</Typography>
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          aria-label="Range"
+          value={range}
+          onChange={(_, value: StatsQuery['range'] | null) => {
+            if (value) setRange(value);
+          }}
+        >
           {RANGES.map((item) => (
-            <button
+            <ToggleButton
               key={item.value}
-              type="button"
-              aria-pressed={range === item.value}
-              className="min-h-9 rounded border px-3 text-sm aria-pressed:bg-accent"
-              onClick={() => setRange(item.value)}
+              value={item.value}
+              sx={{ px: 1.5, textTransform: 'none' }}
             >
               {item.label}
-            </button>
+            </ToggleButton>
           ))}
-        </div>
-      </div>
+        </ToggleButtonGroup>
+      </Box>
       {stats.isError ? (
-        <p role="alert" className="text-sm text-destructive">
+        <Alert severity="error" role="alert">
           Could not load statistics.
-        </p>
+        </Alert>
       ) : !data ? (
-        <div role="status" className="space-y-3">
-          <span className="sr-only">Loading statistics…</span>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Box role="status" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <Box component="span" sx={visuallyHidden}>
+            Loading statistics…
+          </Box>
+          <Box sx={TILE_GRID}>
             {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-20 rounded-xl" />
+              <Skeleton key={index} variant="rounded" height={80} sx={{ borderRadius: 3 }} />
             ))}
-          </div>
-          <Skeleton className="h-64 rounded-xl" />
-        </div>
+          </Box>
+          <Skeleton variant="rounded" height={256} sx={{ borderRadius: 3 }} />
+        </Box>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Box sx={TILE_GRID}>
             <Tile label="Runs" value={data.totals.executions} />
             <Tile label="Success rate" value={formatRate(data.totals.successRate)} />
             <Tile label="Average duration" value={formatDuration(data.avgDurationMs)} />
             <Tile label="Active workflows" value={data.activeWorkflows} />
-          </div>
-          <figure className="rounded-lg border bg-card p-4">
-            <figcaption className="mb-2 text-sm font-medium">Runs per day (UTC)</figcaption>
-            <div className="h-64">
+          </Box>
+          <Card component="figure" sx={{ m: 0, p: 2 }}>
+            <Typography component="figcaption" variant="body2" sx={{ mb: 1, fontWeight: 500 }}>
+              Runs per day (UTC)
+            </Typography>
+            <Box sx={{ height: 256 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.byDay}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -104,8 +146,8 @@ export function StatsPanel({ workspaceId }: { workspaceId: string }) {
                   <Bar dataKey="failed" name="Failed" stackId="runs" fill="#dc2626" />
                 </BarChart>
               </ResponsiveContainer>
-            </div>
-            <table className="sr-only">
+            </Box>
+            <Box component="table" sx={visuallyHidden}>
               <caption>Runs per day</caption>
               <tbody>
                 {data.byDay.map((day) => (
@@ -116,39 +158,73 @@ export function StatsPanel({ workspaceId }: { workspaceId: string }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </figure>
-          <div className="grid gap-3 lg:grid-cols-2">
-            <div className="rounded-lg border bg-card p-4">
-              <h3 className="mb-2 text-sm font-medium">Most failures</h3>
+            </Box>
+          </Card>
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 1.5,
+              gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, 1fr)' },
+            }}
+          >
+            <Card sx={{ p: 2 }}>
+              <Typography variant="h4" component="h3" sx={{ mb: 1, fontSize: '0.875rem' }}>
+                Most failures
+              </Typography>
               {data.topFailingWorkflows.length ? (
-                <ol className="space-y-1 text-sm">
+                <Box
+                  component="ol"
+                  sx={{
+                    m: 0,
+                    p: 0,
+                    listStyle: 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 0.5,
+                    typography: 'body2',
+                  }}
+                >
                   {data.topFailingWorkflows.map((item) => (
-                    <li key={item.workflowId} className="flex justify-between gap-2">
-                      <Link to={`/workflows/${item.workflowId}`} className="truncate underline">
+                    <Box
+                      component="li"
+                      key={item.workflowId}
+                      sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}
+                    >
+                      <Link component={RouterLink} to={`/workflows/${item.workflowId}`} noWrap>
                         {item.name}
                       </Link>
-                      <span className="tabular-nums">{item.failures}</span>
-                    </li>
+                      <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {item.failures}
+                      </Box>
+                    </Box>
                   ))}
-                </ol>
+                </Box>
               ) : (
-                <p className="text-sm text-muted-foreground">No failures in this range.</p>
+                <Typography variant="body2" color="text.secondary">
+                  No failures in this range.
+                </Typography>
               )}
-            </div>
-            <div className="rounded-lg border bg-card p-4 text-sm">
-              <h3 className="mb-2 font-medium">Queue (whole system)</h3>
-              <p>
+            </Card>
+            <Card sx={{ p: 2 }}>
+              <Typography variant="h4" component="h3" sx={{ mb: 1, fontSize: '0.875rem' }}>
+                Queue (whole system)
+              </Typography>
+              <Typography variant="body2">
                 {data.queue.waiting} waiting · {data.queue.active} running · {data.queue.delayed}{' '}
                 delayed
-              </p>
-              <Link to="/executions" className="mt-2 inline-block underline">
+              </Typography>
+              <Link
+                component={RouterLink}
+                to="/executions"
+                variant="body2"
+                sx={{ mt: 1, display: 'inline-block' }}
+              >
                 View all executions
               </Link>
-            </div>
-          </div>
+            </Card>
+          </Box>
         </>
       )}
-    </section>
+    </Box>
   );
 }

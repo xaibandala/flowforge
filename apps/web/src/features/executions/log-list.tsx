@@ -1,22 +1,25 @@
 import { useEffect, useRef } from 'react';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import type { ExecutionLogItem, WorkflowGraph } from '@flowforge/shared-types';
 
-const levelClass: Record<ExecutionLogItem['level'], string> = {
-  DEBUG: 'text-muted-foreground',
-  INFO: '',
-  WARN: 'text-amber-700 dark:text-amber-400',
-  ERROR: 'text-destructive',
+const levelColor: Record<ExecutionLogItem['level'], string | undefined> = {
+  DEBUG: 'text.secondary',
+  INFO: undefined,
+  WARN: 'warning.main',
+  ERROR: 'error.main',
 };
 
 /** Execution logs, newest at the bottom; follows new lines while scrolled to the end. */
 export function LogList({
   logs,
   graph,
-  className = '',
+  maxHeight,
 }: {
   logs: ExecutionLogItem[];
   graph?: WorkflowGraph;
-  className?: string;
+  /** Height after which the list scrolls (any CSS length). */
+  maxHeight?: string;
 }) {
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
@@ -24,23 +27,39 @@ export function LogList({
     if (element && element.scrollHeight - element.scrollTop - element.clientHeight < 80)
       element.scrollTop = element.scrollHeight;
   }, [logs.length]);
-  if (!logs.length) return <p className="text-sm text-muted-foreground">No logs yet.</p>;
+  if (!logs.length)
+    return (
+      <Typography variant="body2" color="text.secondary">
+        No logs yet.
+      </Typography>
+    );
   const nameOf = (nodeId: string | null) =>
     nodeId ? (graph?.nodes.find((node) => node.id === nodeId)?.name ?? nodeId) : null;
   return (
-    <ol
+    <Box
+      component="ol"
       ref={list}
       aria-label="Logs"
       aria-live="polite"
-      className={`overflow-y-auto rounded bg-muted p-2 font-mono text-xs ${className}`}
+      sx={{
+        m: 0,
+        p: 1,
+        listStyle: 'none',
+        overflowY: 'auto',
+        maxHeight,
+        borderRadius: 1,
+        bgcolor: 'action.hover',
+        fontFamily: 'monospace',
+        fontSize: '0.75rem',
+      }}
     >
       {logs.map((log) => (
-        <li key={log.id} className={levelClass[log.level]}>
+        <Box component="li" key={log.id} sx={{ color: levelColor[log.level] }}>
           <time dateTime={log.createdAt}>{new Date(log.createdAt).toLocaleTimeString()}</time>{' '}
           {log.level}
           {log.nodeId && ` [${nameOf(log.nodeId)}]`} {log.message}
-        </li>
+        </Box>
       ))}
-    </ol>
+    </Box>
   );
 }

@@ -1,5 +1,12 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Drawer from '@mui/material/Drawer';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import type { OffsetPage, WorkflowGraph } from '@flowforge/shared-types';
 import { api } from '@/lib/api';
 import type { Version } from './types';
@@ -25,7 +32,6 @@ export function VersionHistoryDrawer({
   expectedRevision: number;
   onRestored: () => Promise<void>;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const headingId = useId();
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -45,8 +51,12 @@ export function VersionHistoryDrawer({
 
   function openDrawer() {
     setMessage('');
-    dialog.current?.showModal();
     setOpen(true);
+  }
+
+  function close() {
+    setOpen(false);
+    setSelectedId(null);
   }
 
   async function restore(version: Version) {
@@ -69,116 +79,117 @@ export function VersionHistoryDrawer({
 
   return (
     <>
-      <button
-        type="button"
-        aria-controls={headingId + '-panel'}
+      <Button
+        variant="outlined"
+        // Points at the panel only while it exists (it is unmounted when closed).
+        aria-controls={open ? headingId + '-panel' : undefined}
         aria-expanded={open}
-        className="min-h-12 rounded border px-4"
         onClick={openDrawer}
       >
         Version history
-      </button>
-      <dialog
-        id={headingId + '-panel'}
-        ref={dialog}
-        aria-labelledby={headingId}
-        onClose={() => {
-          setOpen(false);
-          setSelectedId(null);
+      </Button>
+      <Drawer
+        anchor="right"
+        open={open}
+        onClose={close}
+        slotProps={{
+          paper: {
+            id: headingId + '-panel',
+            role: 'dialog',
+            'aria-modal': true,
+            'aria-labelledby': headingId,
+            sx: { width: { xs: '100%', sm: 440 }, p: 2.5 },
+          },
         }}
-        onClick={(event) => {
-          if (event.target !== event.currentTarget) return;
-          const box = event.currentTarget.getBoundingClientRect();
-          if (
-            event.clientX < box.left ||
-            event.clientX > box.right ||
-            event.clientY < box.top ||
-            event.clientY > box.bottom
-          )
-            event.currentTarget.close();
-        }}
-        className="version-history-drawer bg-card p-5 text-card-foreground shadow-xl"
       >
-        <div className="flex items-start justify-between gap-4">
-          <h1 id={headingId} className="text-xl font-semibold">
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: 2,
+          }}
+        >
+          <Typography id={headingId} variant="h2" component="h1">
             Version history
-          </h1>
-          <button
-            type="button"
-            autoFocus
-            className="min-h-12 rounded border px-3"
-            onClick={() => dialog.current?.close()}
-          >
+          </Typography>
+          <Button variant="outlined" size="small" autoFocus onClick={close}>
             Close
-          </button>
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">Published versions, newest first.</p>
-        <p role="status" className="mt-3 text-sm">
+          </Button>
+        </Box>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          Published versions, newest first.
+        </Typography>
+        <Typography role="status" variant="body2" sx={{ mt: 1.5 }}>
           {message}
-        </p>
-        {versions.isPending && <p role="status">Loading versions...</p>}
-        {versions.error && (
-          <p role="alert" className="text-destructive">
-            {versions.error.message}
-          </p>
+        </Typography>
+        {versions.isPending && (
+          <Typography role="status" variant="body2">
+            Loading versions...
+          </Typography>
         )}
-        {versions.data?.data.length === 0 && <p className="mt-4">No published versions yet.</p>}
-        <ol className="mt-4 space-y-3">
+        {versions.error && <Alert severity="error">{versions.error.message}</Alert>}
+        {versions.data?.data.length === 0 && (
+          <Typography sx={{ mt: 2 }}>No published versions yet.</Typography>
+        )}
+        <Stack component="ol" spacing={1.5} sx={{ mt: 2, mb: 0, p: 0, listStyle: 'none' }}>
           {versions.data?.data.map((version) => (
-            <li key={version.id} className="rounded-lg border p-3">
-              <p className="font-medium">
+            <Paper component="li" variant="outlined" key={version.id} sx={{ p: 1.5 }}>
+              <Typography sx={{ fontWeight: 500 }}>
                 Version {version.versionNumber}
                 {version.isCurrent ? ' · Current' : ''}
-              </p>
-              <p className="text-sm text-muted-foreground">
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
                 {new Date(version.createdAt).toLocaleString()}
-              </p>
-              {version.changeNote && <p className="mt-1 text-sm">{version.changeNote}</p>}
-              <div className="mt-2 flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  className="min-h-12 underline"
+              </Typography>
+              {version.changeNote && (
+                <Typography variant="body2" sx={{ mt: 0.5 }}>
+                  {version.changeNote}
+                </Typography>
+              )}
+              <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: 'wrap' }}>
+                <Button
+                  size="small"
                   aria-expanded={selectedId === version.id}
                   onClick={() => setSelectedId(selectedId === version.id ? null : version.id)}
                 >
                   {selectedId === version.id ? 'Hide details' : 'View details'}
-                </button>
+                </Button>
                 {canWrite && !archived && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    className="min-h-12 underline disabled:opacity-50"
-                    onClick={() => void restore(version)}
-                  >
+                  <Button size="small" disabled={busy} onClick={() => void restore(version)}>
                     Copy to draft
-                  </button>
+                  </Button>
                 )}
-              </div>
+              </Stack>
               {selectedId === version.id && (
-                <div className="mt-2 rounded bg-muted p-3 text-sm">
+                <Box
+                  sx={{
+                    mt: 1,
+                    p: 1.5,
+                    borderRadius: 1,
+                    bgcolor: 'action.hover',
+                    typography: 'body2',
+                  }}
+                >
                   {selected.isPending && <p role="status">Loading version details...</p>}
-                  {selected.error && (
-                    <p role="alert" className="text-destructive">
-                      {selected.error.message}
-                    </p>
-                  )}
+                  {selected.error && <Alert severity="error">{selected.error.message}</Alert>}
                   {selected.data && (
-                    <p>
+                    <Box component="p" sx={{ m: 0 }}>
                       Graph schema {selected.data.data.graph.schemaVersion} ·{' '}
                       {selected.data.data.graph.nodes.length} nodes ·{' '}
                       {selected.data.data.graph.edges.length} edges
-                    </p>
+                    </Box>
                   )}
-                </div>
+                </Box>
               )}
-            </li>
+            </Paper>
           ))}
-        </ol>
+        </Stack>
         {versions.data && (
-          <div className="mt-4 flex items-center gap-3 text-sm">
-            <button
-              type="button"
-              className="min-h-12 rounded border px-3 disabled:opacity-50"
+          <Box sx={{ mt: 2, display: 'flex', alignItems: 'center', gap: 1.5, typography: 'body2' }}>
+            <Button
+              variant="outlined"
+              size="small"
               disabled={page <= 1}
               onClick={() => {
                 setPage(page - 1);
@@ -186,14 +197,14 @@ export function VersionHistoryDrawer({
               }}
             >
               Previous
-            </button>
+            </Button>
             <span>
               Page {page} of{' '}
               {Math.max(1, Math.ceil(versions.data.meta.total / versions.data.meta.pageSize))}
             </span>
-            <button
-              type="button"
-              className="min-h-12 rounded border px-3 disabled:opacity-50"
+            <Button
+              variant="outlined"
+              size="small"
               disabled={page * versions.data.meta.pageSize >= versions.data.meta.total}
               onClick={() => {
                 setPage(page + 1);
@@ -201,10 +212,10 @@ export function VersionHistoryDrawer({
               }}
             >
               Next
-            </button>
-          </div>
+            </Button>
+          </Box>
         )}
-      </dialog>
+      </Drawer>
     </>
   );
 }

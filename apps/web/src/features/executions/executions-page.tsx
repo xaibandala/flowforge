@@ -1,6 +1,20 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link as RouterLink } from 'react-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import {
   type CursorPage,
   type ExecutionModeName,
@@ -10,7 +24,6 @@ import {
   executionStatusSchema,
   type OffsetPage,
 } from '@flowforge/shared-types';
-import { controlClass } from '@/components/common/forms';
 import { PageHeader } from '@/components/common/page-header';
 import type { WorkflowSummary } from '@/features/workflows/types';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
@@ -42,6 +55,11 @@ export function historyParams(filters: Filters, cursor?: string): URLSearchParam
 }
 
 const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase();
+
+/** Selects show their empty option ("All workflows") instead of an unshrunk label. */
+const selectSlots = { inputLabel: { shrink: true }, select: { displayEmpty: true } } as const;
+const dateSlots = { inputLabel: { shrink: true } } as const;
+const headCell = { textTransform: 'uppercase' } as const;
 
 /** Execution history (E1): filters, cursor pagination, live refresh. */
 export function ExecutionsPage() {
@@ -76,134 +94,145 @@ export function ExecutionsPage() {
   return (
     <>
       <PageHeader title="Executions" description="Every run in this workspace, newest first." />
-      <form
+      <Box
+        component="form"
         aria-label="Filters"
-        className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
         onSubmit={(event) => event.preventDefault()}
+        sx={{
+          mb: 2,
+          display: 'grid',
+          gap: 1.5,
+          gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(5, 1fr)' },
+        }}
       >
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Workflow</span>
-          <select
-            className={controlClass}
-            value={filters.workflowId}
-            onChange={(event) => set('workflowId', event.target.value)}
-          >
-            <option value="">All workflows</option>
-            {workflows.data?.data.map((workflow) => (
-              <option key={workflow.id} value={workflow.id}>
-                {workflow.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Status</span>
-          <select
-            className={controlClass}
-            value={filters.status}
-            onChange={(event) => set('status', event.target.value as Filters['status'])}
-          >
-            <option value="">Any status</option>
-            {executionStatusSchema.options.map((status) => (
-              <option key={status} value={status}>
-                {label(status)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">Trigger</span>
-          <select
-            className={controlClass}
-            value={filters.mode}
-            onChange={(event) => set('mode', event.target.value as Filters['mode'])}
-          >
-            <option value="">Any trigger</option>
-            {executionModeSchema.options.map((mode) => (
-              <option key={mode} value={mode}>
-                {label(mode)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">From</span>
-          <input
-            type="date"
-            className={controlClass}
-            value={filters.from}
-            onChange={(event) => set('from', event.target.value)}
-          />
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="font-medium">To</span>
-          <input
-            type="date"
-            className={controlClass}
-            value={filters.to}
-            onChange={(event) => set('to', event.target.value)}
-          />
-        </label>
-      </form>
+        <TextField
+          select
+          label="Workflow"
+          value={filters.workflowId}
+          onChange={(event) => set('workflowId', event.target.value)}
+          slotProps={selectSlots}
+        >
+          <MenuItem value="">All workflows</MenuItem>
+          {workflows.data?.data.map((workflow) => (
+            <MenuItem key={workflow.id} value={workflow.id}>
+              {workflow.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          label="Status"
+          value={filters.status}
+          onChange={(event) => set('status', event.target.value as Filters['status'])}
+          slotProps={selectSlots}
+        >
+          <MenuItem value="">Any status</MenuItem>
+          {executionStatusSchema.options.map((status) => (
+            <MenuItem key={status} value={status}>
+              {label(status)}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          label="Trigger"
+          value={filters.mode}
+          onChange={(event) => set('mode', event.target.value as Filters['mode'])}
+          slotProps={selectSlots}
+        >
+          <MenuItem value="">Any trigger</MenuItem>
+          {executionModeSchema.options.map((mode) => (
+            <MenuItem key={mode} value={mode}>
+              {label(mode)}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          type="date"
+          label="From"
+          value={filters.from}
+          onChange={(event) => set('from', event.target.value)}
+          slotProps={dateSlots}
+        />
+        <TextField
+          type="date"
+          label="To"
+          value={filters.to}
+          onChange={(event) => set('to', event.target.value)}
+          slotProps={dateSlots}
+        />
+      </Box>
 
       {history.isError ? (
-        <p role="alert" className="text-sm text-destructive">
+        <Alert severity="error" role="alert">
           Could not load executions.
-        </p>
+        </Alert>
       ) : history.isLoading ? (
         <ListSkeleton label="Loading executions…" rows={8} />
       ) : rows.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No executions match these filters.
-        </p>
+        <Paper
+          variant="outlined"
+          sx={{ p: 4, textAlign: 'center', borderStyle: 'dashed', borderRadius: 3 }}
+        >
+          <Typography variant="body2" color="text.secondary">
+            No executions match these filters.
+          </Typography>
+        </Paper>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2">Workflow</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2">Trigger</th>
-                <th className="px-3 py-2">Started</th>
-                <th className="px-3 py-2">Duration</th>
-              </tr>
-            </thead>
-            <tbody>
+        <TableContainer component={Paper} variant="outlined">
+          <Table size="small">
+            <TableHead sx={{ bgcolor: 'action.hover' }}>
+              <TableRow>
+                <TableCell sx={headCell}>Workflow</TableCell>
+                <TableCell sx={headCell}>Status</TableCell>
+                <TableCell sx={headCell}>Trigger</TableCell>
+                <TableCell sx={headCell}>Started</TableCell>
+                <TableCell sx={headCell}>Duration</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {rows.map((row) => (
-                <tr key={row.id} className="border-t">
-                  <td className="px-3 py-2">
-                    <Link to={`/executions/${row.id}`} className="font-medium underline">
+                <TableRow key={row.id} hover>
+                  <TableCell>
+                    <Link
+                      component={RouterLink}
+                      to={`/executions/${row.id}`}
+                      sx={{ fontWeight: 500 }}
+                    >
                       {row.workflow.name}
                     </Link>
                     {row.versionNumber !== null && (
-                      <span className="text-muted-foreground"> · v{row.versionNumber}</span>
+                      <Box component="span" sx={{ color: 'text.secondary' }}>
+                        {' '}
+                        · v{row.versionNumber}
+                      </Box>
                     )}
-                  </td>
-                  <td className="px-3 py-2">
+                  </TableCell>
+                  <TableCell>
                     <StatusBadge status={row.status} />
-                  </td>
-                  <td className="px-3 py-2">{label(row.mode)}</td>
-                  <td className="px-3 py-2">
+                  </TableCell>
+                  <TableCell>{label(row.mode)}</TableCell>
+                  <TableCell>
                     <time dateTime={row.startedAt ?? row.createdAt}>
                       {new Date(row.startedAt ?? row.createdAt).toLocaleString()}
                     </time>
-                  </td>
-                  <td className="px-3 py-2">{formatDuration(row.durationMs)}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell>{formatDuration(row.durationMs)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
       {history.hasNextPage && (
-        <button
-          type="button"
-          className="mt-4 min-h-11 rounded border px-4 disabled:opacity-50"
+        <Button
+          variant="outlined"
+          sx={{ mt: 2 }}
           disabled={history.isFetchingNextPage}
           onClick={() => void history.fetchNextPage()}
         >
           {history.isFetchingNextPage ? 'Loading…' : 'Load more'}
-        </button>
+        </Button>
       )}
     </>
   );

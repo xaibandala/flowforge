@@ -39,26 +39,11 @@ function renderPage() {
 
 beforeEach(() => {
   role = 'EDITOR';
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-    configurable: true,
-    value: function (this: HTMLDialogElement) {
-      this.setAttribute('open', '');
-    },
-  });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-    configurable: true,
-    value: function (this: HTMLDialogElement) {
-      this.removeAttribute('open');
-      this.dispatchEvent(new Event('close'));
-    },
-  });
 });
 
 afterEach(() => {
   apiMock.mockReset();
   vi.restoreAllMocks();
-  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
-  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
 });
 
 describe('CredentialsPage', () => {
@@ -91,7 +76,8 @@ describe('CredentialsPage', () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Add credential' }));
-    await user.selectOptions(screen.getByLabelText('Type *'), 'httpBearer');
+    await user.click(screen.getByRole('combobox', { name: 'Type' }));
+    await user.click(await screen.findByRole('option', { name: 'Bearer Token' }));
     await user.type(screen.getByLabelText('Name *'), 'Billing API');
     await user.type(screen.getByLabelText('Token *'), 'tok_123');
     await user.click(screen.getByRole('button', { name: 'Save' }));

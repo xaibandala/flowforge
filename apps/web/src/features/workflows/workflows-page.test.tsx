@@ -57,8 +57,10 @@ describe('WorkflowsPage', () => {
     expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Search by name'), 'Flow');
-    await user.selectOptions(screen.getByLabelText('Status'), 'ACTIVE');
-    await user.selectOptions(screen.getByLabelText('Tag'), 't1');
+    await user.click(screen.getByRole('combobox', { name: 'Status' }));
+    await user.click(await screen.findByRole('option', { name: 'Active' }));
+    await user.click(screen.getByRole('combobox', { name: 'Tag' }));
+    await user.click(await screen.findByRole('option', { name: 'Finance' }));
     await user.click(screen.getByRole('button', { name: 'Apply filters' }));
     await waitFor(() =>
       expect(apiMock).toHaveBeenCalledWith(

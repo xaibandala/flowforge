@@ -1,9 +1,15 @@
 import { useId } from 'react';
-import { Link } from 'react-router';
+import { Link as RouterLink } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
+import Alert from '@mui/material/Alert';
+import Link from '@mui/material/Link';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { getCredentialType, getNodeDefinition } from '@flowforge/nodes';
 import type { CredentialDto, OffsetPage, WorkflowGraph } from '@flowforge/shared-types';
-import { controlClass } from '@/components/common/forms';
 import { api } from '@/lib/api';
 
 type GraphNode = WorkflowGraph['nodes'][number];
@@ -28,55 +34,55 @@ export function CredentialPicker({
   });
   if (!slots.length) return null;
   return (
-    <section aria-labelledby={id} className="space-y-4 rounded-lg border bg-card p-4">
-      <h2 id={id} className="font-semibold">
-        Credentials
-      </h2>
-      {credentials.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          Could not load credentials.
-        </p>
-      )}
-      {slots.map((slot) => {
-        const options = (credentials.data?.data ?? []).filter((item) =>
-          slot.types.includes(item.type),
-        );
-        const selected = node.credentials?.[slot.name] ?? '';
-        const kinds = slot.types.map((type) => getCredentialType(type)?.displayName ?? type);
-        return (
-          <div key={slot.name} className="space-y-1.5">
-            <label htmlFor={`${id}-${slot.name}`} className="block text-sm font-medium">
-              {slot.label}
-              {slot.required ? ' *' : ''}
-            </label>
-            <select
+    <Paper component="section" variant="outlined" aria-labelledby={id} sx={{ p: 2 }}>
+      <Stack spacing={2}>
+        <Typography id={id} variant="h3" component="h2">
+          Credentials
+        </Typography>
+        {credentials.isError && (
+          <Alert severity="error" role="alert">
+            Could not load credentials.
+          </Alert>
+        )}
+        {slots.map((slot) => {
+          const options = (credentials.data?.data ?? []).filter((item) =>
+            slot.types.includes(item.type),
+          );
+          const selected = node.credentials?.[slot.name] ?? '';
+          const kinds = slot.types.map((type) => getCredentialType(type)?.displayName ?? type);
+          return (
+            <TextField
+              key={slot.name}
+              select
               id={`${id}-${slot.name}`}
-              className={controlClass}
+              label={`${slot.label}${slot.required ? ' *' : ''}`}
               value={selected}
-              aria-describedby={`${id}-${slot.name}-hint`}
               onChange={(event) => onChange(slot.name, event.target.value || null)}
+              helperText={
+                <>
+                  Accepts {kinds.join(', ')}.{' '}
+                  {credentials.isSuccess && !options.length && (
+                    <Link component={RouterLink} to="/credentials">
+                      Add a credential
+                    </Link>
+                  )}
+                </>
+              }
+              slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
             >
-              <option value="">{slot.required ? 'Choose a credential' : 'None'}</option>
+              <MenuItem value="">{slot.required ? 'Choose a credential' : 'None'}</MenuItem>
               {selected && !options.some((item) => item.id === selected) && (
-                <option value={selected}>Missing credential</option>
+                <MenuItem value={selected}>Missing credential</MenuItem>
               )}
               {options.map((item) => (
-                <option key={item.id} value={item.id}>
+                <MenuItem key={item.id} value={item.id}>
                   {item.name} ({getCredentialType(item.type)?.displayName ?? item.type})
-                </option>
+                </MenuItem>
               ))}
-            </select>
-            <p id={`${id}-${slot.name}-hint`} className="text-sm text-muted-foreground">
-              Accepts {kinds.join(', ')}.{' '}
-              {credentials.isSuccess && !options.length && (
-                <Link to="/credentials" className="underline">
-                  Add a credential
-                </Link>
-              )}
-            </p>
-          </div>
-        );
-      })}
-    </section>
+            </TextField>
+          );
+        })}
+      </Stack>
+    </Paper>
   );
 }

@@ -1,3 +1,6 @@
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import Stack from '@mui/material/Stack';
 import { changePasswordRequestSchema, updateProfileRequestSchema } from '@flowforge/shared-types';
 import { ActionForm, Field } from '@/components/common/forms';
 import { useAuth } from '@/features/auth/auth-provider';
@@ -7,22 +10,19 @@ export function ProfileSettings() {
   const { session, reload } = useAuth();
   if (!session) return null;
   return (
-    <div className="space-y-4">
+    <Stack spacing={2}>
       <ActionForm
         title="Your profile"
         description={
           <>
             {session.user.email}{' '}
-            <span
-              className={
-                'ml-1 rounded px-1.5 py-0.5 text-xs font-medium ' +
-                (session.user.emailVerified
-                  ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200'
-                  : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200')
-              }
-            >
-              {session.user.emailVerified ? 'Verified' : 'Verification pending'}
-            </span>
+            <Chip
+              component="span"
+              variant="outlined"
+              color={session.user.emailVerified ? 'success' : 'warning'}
+              label={session.user.emailVerified ? 'Verified' : 'Verification pending'}
+              sx={{ ml: 0.5, height: 20, fontSize: '0.75rem' }}
+            />
           </>
         }
         action="/api/v1/users/me"
@@ -68,7 +68,7 @@ export function ProfileSettings() {
           return 'Password changed. Other sessions have been signed out.';
         }}
       >
-        <div className="grid gap-4 sm:grid-cols-2">
+        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { sm: 'repeat(2, 1fr)' } }}>
           <Field
             label="Current password"
             name="currentPassword"
@@ -87,8 +87,8 @@ export function ProfileSettings() {
             hint="Use 12 to 128 characters."
             required
           />
-        </div>
+        </Box>
       </ActionForm>
-    </div>
+    </Stack>
   );
 }

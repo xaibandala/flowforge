@@ -1,3 +1,6 @@
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import { cronError, isValidTimeZone, nextCronRuns } from '@flowforge/workflow-core';
 
 /** Time zones the browser knows, for the Schedule Trigger's time zone suggestions. */
@@ -25,9 +28,9 @@ export function CronPreview({
   const problem = cronError(cron);
   if (problem || !isValidTimeZone(timezone))
     return (
-      <p className="text-sm text-muted-foreground">
+      <Typography variant="body2" color="text.secondary">
         Next runs appear here once the expression and time zone are valid.
-      </p>
+      </Typography>
     );
   const runs = nextCronRuns(cron, timezone, 5, now);
   const inZone = new Intl.DateTimeFormat(undefined, {
@@ -37,20 +40,27 @@ export function CronPreview({
   });
   const local = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   return (
-    <section aria-label="Next runs" className="space-y-1 rounded border p-3 text-sm">
-      <h3 className="font-medium">Next 5 runs ({timezone})</h3>
+    <Paper component="section" variant="outlined" aria-label="Next runs" sx={{ p: 1.5 }}>
+      <Typography variant="body2" component="h3" sx={{ fontWeight: 500, mb: 0.5 }}>
+        Next 5 runs ({timezone})
+      </Typography>
       {runs.length ? (
-        <ol className="space-y-0.5">
+        <Box component="ol" sx={{ m: 0, p: 0, listStyle: 'none', typography: 'body2' }}>
           {runs.map((run) => (
             <li key={run.getTime()}>
               <time dateTime={run.toISOString()}>{inZone.format(run)}</time>
-              <span className="text-muted-foreground"> · your time {local.format(run)}</span>
+              <Box component="span" sx={{ color: 'text.secondary' }}>
+                {' '}
+                · your time {local.format(run)}
+              </Box>
             </li>
           ))}
-        </ol>
+        </Box>
       ) : (
-        <p className="text-muted-foreground">This schedule never matches a date.</p>
+        <Typography variant="body2" color="text.secondary">
+          This schedule never matches a date.
+        </Typography>
       )}
-    </section>
+    </Paper>
   );
 }

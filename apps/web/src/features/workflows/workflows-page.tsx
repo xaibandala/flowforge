@@ -1,47 +1,73 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link as RouterLink, useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip, { type ChipProps } from '@mui/material/Chip';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
+import Link from '@mui/material/Link';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { Copy, Pencil, Search, Tags, Trash2, X } from 'lucide-react';
 import { hasPermission, type OffsetPage } from '@flowforge/shared-types';
-import { controlClass } from '@/components/common/forms';
-import { Button } from '@/components/ui/button';
+import { Field, visuallyHidden } from '@/components/common/forms';
+import { PageHeader } from '@/components/common/page-header';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
 import type { Tag, WorkflowSummary } from './types';
 import { CreateWorkflowDialog } from './create-workflow-dialog';
 
-const selectClass = cn(controlClass, 'w-full md:w-44');
+const selectSx = { width: { xs: '100%', md: 176 }, flexShrink: 0 };
 
-const STATUS_TONE: Record<WorkflowSummary['status'], string> = {
-  ACTIVE: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
-  INACTIVE: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
-  DRAFT: 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200',
-  ARCHIVED: 'bg-muted text-muted-foreground',
+const STATUS_TONE: Record<WorkflowSummary['status'], ChipProps['color']> = {
+  ACTIVE: 'success',
+  INACTIVE: 'warning',
+  DRAFT: 'info',
+  ARCHIVED: 'default',
 };
 
 function WorkflowStatus({ workflow }: { workflow: WorkflowSummary }) {
   const status = workflow.status;
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className={cn('rounded px-2 py-0.5 text-xs font-medium', STATUS_TONE[status])}>
-        {status.charAt(0) + status.slice(1).toLowerCase()}
-      </span>
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+      <Chip
+        variant="outlined"
+        color={STATUS_TONE[status]}
+        label={status.charAt(0) + status.slice(1).toLowerCase()}
+      />
       {workflow.hasUnpublishedChanges && (
-        <span className="text-xs text-muted-foreground">Unpublished changes</span>
+        <Typography component="span" variant="caption" color="text.secondary">
+          Unpublished changes
+        </Typography>
       )}
-    </span>
+    </Box>
+  );
+}
+
+function TagDot({ color, size = 8 }: { color: string; size?: number }) {
+  return (
+    <Box
+      component="span"
+      aria-hidden
+      sx={{ width: size, height: size, borderRadius: '50%', bgcolor: color, flexShrink: 0 }}
+    />
   );
 }
 
 function TagChip({ tag }: { tag: Tag }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs">
-      <span className="size-2 rounded-full" style={{ backgroundColor: tag.color }} aria-hidden />
-      {tag.name}
-    </span>
-  );
+  return <Chip variant="outlined" icon={<TagDot color={tag.color} />} label={tag.name} />;
 }
 
 export function WorkflowsPage() {
@@ -96,39 +122,35 @@ export function WorkflowsPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 id="workflows-heading" className="text-2xl font-semibold tracking-tight">
-            Workflows
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Manage drafts and published versions in {workspace?.name}.
-          </p>
-        </div>
-        {canWrite && (
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              className="h-10"
-              aria-expanded={showTags}
-              aria-controls="tags-panel"
-              onClick={() => setShowTags(!showTags)}
-            >
-              <Tags aria-hidden />
-              Manage tags
-            </Button>
-            <CreateWorkflowDialog
-              base={base}
-              tags={tags.data?.data ?? []}
-              onCreated={async (id) => {
-                await refresh();
-                void navigate('/workflows/' + id);
-              }}
-            />
-          </div>
-        )}
-      </div>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+      <PageHeader
+        title="Workflows"
+        titleId="workflows-heading"
+        description={`Manage drafts and published versions in ${workspace?.name}.`}
+        actions={
+          canWrite && (
+            <>
+              <Button
+                variant="outlined"
+                startIcon={<Tags size={16} aria-hidden />}
+                aria-expanded={showTags}
+                aria-controls="tags-panel"
+                onClick={() => setShowTags(!showTags)}
+              >
+                Manage tags
+              </Button>
+              <CreateWorkflowDialog
+                base={base}
+                tags={tags.data?.data ?? []}
+                onCreated={async (id) => {
+                  await refresh();
+                  void navigate('/workflows/' + id);
+                }}
+              />
+            </>
+          )
+        }
+      />
 
       {canWrite && showTags && (
         <TagsPanel
@@ -144,12 +166,18 @@ export function WorkflowsPage() {
       )}
 
       <search>
-        <form
+        <Box
+          component="form"
           method="get"
           action="/workflows"
           aria-label="Find workflows"
-          className="flex flex-col gap-2 md:flex-row md:items-center"
-          onSubmit={(event) => {
+          sx={{
+            display: 'flex',
+            flexDirection: { xs: 'column', md: 'row' },
+            alignItems: { md: 'center' },
+            gap: 1,
+          }}
+          onSubmit={(event: FormEvent<HTMLFormElement>) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             setSearch(String(data.get('search') ?? ''));
@@ -158,120 +186,136 @@ export function WorkflowsPage() {
             setPage(1);
           }}
         >
-          <label className="relative flex-1">
-            <span className="sr-only">Search by name</span>
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <input
-              name="search"
-              type="search"
-              defaultValue={search}
-              maxLength={100}
-              placeholder="Search by name"
-              className={cn(controlClass, 'pl-9')}
-            />
-          </label>
-          <label>
-            <span className="sr-only">Status</span>
-            <select name="status" defaultValue={status} className={selectClass}>
-              <option value="">Current workflows</option>
-              <option value="DRAFT">Draft</option>
-              <option value="INACTIVE">Inactive</option>
-              <option value="ACTIVE">Active</option>
-              <option value="ARCHIVED">Archived</option>
-            </select>
-          </label>
-          <label>
-            <span className="sr-only">Tag</span>
-            <select name="tagId" defaultValue={tagId} className={selectClass}>
-              <option value="">All tags</option>
-              {tags.data?.data.map((tag) => (
-                <option key={tag.id} value={tag.id}>
-                  {tag.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button type="submit" variant="outline" className="h-10">
+          <TextField
+            name="search"
+            type="search"
+            defaultValue={search}
+            placeholder="Search by name"
+            sx={{ flex: 1 }}
+            slotProps={{
+              htmlInput: { maxLength: 100, 'aria-label': 'Search by name' },
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search size={16} aria-hidden />
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+          <TextField
+            select
+            label="Status"
+            name="status"
+            defaultValue={status}
+            sx={selectSx}
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+          >
+            <MenuItem value="">Current workflows</MenuItem>
+            <MenuItem value="DRAFT">Draft</MenuItem>
+            <MenuItem value="INACTIVE">Inactive</MenuItem>
+            <MenuItem value="ACTIVE">Active</MenuItem>
+            <MenuItem value="ARCHIVED">Archived</MenuItem>
+          </TextField>
+          <TextField
+            select
+            label="Tag"
+            name="tagId"
+            defaultValue={tagId}
+            sx={selectSx}
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+          >
+            <MenuItem value="">All tags</MenuItem>
+            {tags.data?.data.map((tag) => (
+              <MenuItem key={tag.id} value={tag.id}>
+                {tag.name}
+              </MenuItem>
+            ))}
+          </TextField>
+          <Button type="submit" variant="outlined" sx={{ height: 40, flexShrink: 0 }}>
             Apply filters
           </Button>
-        </form>
+        </Box>
       </search>
 
-      <p role="status" className={notice ? 'text-sm' : 'sr-only'}>
+      <Typography role="status" variant="body2" sx={notice ? undefined : visuallyHidden}>
         {notice}
-      </p>
+      </Typography>
       {workflows.isLoading && <ListSkeleton label="Loading workflows..." />}
-      {workflows.error && (
-        <p role="alert" className="text-destructive">
-          {workflows.error.message}
-        </p>
-      )}
+      {workflows.error && <Alert severity="error">{workflows.error.message}</Alert>}
       {workflows.data && meta && (
-        <section className="space-y-3" aria-labelledby="workflows-heading">
-          <div
-            className="max-w-full overflow-x-auto rounded-lg border bg-card"
+        <Stack component="section" spacing={1.5} aria-labelledby="workflows-heading">
+          <TableContainer
+            component={Paper}
+            variant="outlined"
             role="region"
             aria-label="Workflow results"
             tabIndex={0}
           >
-            <table className="w-full min-w-[42rem] text-left text-sm">
-              <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-4 py-2.5 font-medium">
+            <Table size="small" sx={{ minWidth: 672 }}>
+              <TableHead sx={{ bgcolor: 'action.hover' }}>
+                <TableRow>
+                  <TableCell scope="col" sx={{ px: 2 }}>
                     Name
-                  </th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">
-                    Status
-                  </th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">
-                    Tags
-                  </th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">
-                    Updated
-                  </th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableCell>
+                  <TableCell scope="col">Status</TableCell>
+                  <TableCell scope="col">Tags</TableCell>
+                  <TableCell scope="col">Updated</TableCell>
+                  <TableCell scope="col" align="right">
+                    <Box component="span" sx={visuallyHidden}>
+                      Actions
+                    </Box>
+                  </TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
                 {workflows.data.data.map((workflow) => (
-                  <tr key={workflow.id} className="border-t first:border-t-0 hover:bg-muted/40">
-                    <th scope="row" className="px-4 py-3 font-medium">
-                      <Link className="hover:underline" to={'/workflows/' + workflow.id}>
+                  <TableRow key={workflow.id} hover>
+                    <TableCell component="th" scope="row" sx={{ px: 2, py: 1.5 }}>
+                      <Link
+                        component={RouterLink}
+                        to={'/workflows/' + workflow.id}
+                        underline="hover"
+                        color="inherit"
+                        sx={{ fontWeight: 500 }}
+                      >
                         {workflow.name}
                       </Link>
                       {workflow.description && (
-                        <p className="max-w-md truncate text-xs font-normal text-muted-foreground">
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          noWrap
+                          sx={{ display: 'block', maxWidth: 448 }}
+                        >
                           {workflow.description}
-                        </p>
+                        </Typography>
                       )}
-                    </th>
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell>
                       <WorkflowStatus workflow={workflow} />
-                    </td>
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell>
                       {workflow.tags.length ? (
-                        <span className="flex flex-wrap gap-1">
+                        <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                           {workflow.tags.map((tag) => (
                             <TagChip key={tag.id} tag={tag} />
                           ))}
-                        </span>
+                        </Box>
                       ) : (
-                        <span className="text-muted-foreground">—</span>
+                        <Typography component="span" variant="body2" color="text.secondary">
+                          —
+                        </Typography>
                       )}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
+                    </TableCell>
+                    <TableCell sx={{ color: 'text.secondary' }}>
                       {new Date(workflow.updatedAt).toLocaleDateString()}
-                    </td>
-                    <td className="px-4 py-3 text-right">
+                    </TableCell>
+                    <TableCell align="right">
                       {canWrite && (
                         <Button
-                          variant="ghost"
-                          size="sm"
+                          size="small"
+                          startIcon={<Copy size={14} aria-hidden />}
                           disabled={busy}
                           onClick={() =>
                             void act(
@@ -284,16 +328,19 @@ export function WorkflowsPage() {
                             )
                           }
                         >
-                          <Copy aria-hidden />
                           Duplicate
                         </Button>
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
                 {workflows.data.data.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">
+                  <TableRow>
+                    <TableCell
+                      colSpan={5}
+                      align="center"
+                      sx={{ py: 6, color: 'text.secondary', borderBottom: 0 }}
+                    >
                       {meta.total > 0
                         ? 'No workflows on this page.'
                         : filtered
@@ -301,43 +348,51 @@ export function WorkflowsPage() {
                           : canWrite
                             ? 'No workflows yet. Create one to get started.'
                             : 'No workflows yet.'}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
-              </tbody>
-            </table>
-          </div>
+              </TableBody>
+            </Table>
+          </TableContainer>
           {(pages > 1 || page > 1) && (
-            <nav
+            <Box
+              component="nav"
               aria-label="Pagination"
-              className="flex items-center justify-between gap-3 text-sm text-muted-foreground"
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1.5,
+                typography: 'body2',
+                color: 'text.secondary',
+              }}
             >
               <span>
                 Page {page} of {pages}
               </span>
-              <span className="flex gap-2">
+              <Stack direction="row" spacing={1}>
                 <Button
-                  variant="outline"
-                  size="sm"
+                  variant="outlined"
+                  size="small"
                   disabled={page <= 1}
                   onClick={() => setPage(page - 1)}
                 >
                   Previous
                 </Button>
                 <Button
-                  variant="outline"
-                  size="sm"
+                  variant="outlined"
+                  size="small"
                   disabled={page >= pages}
                   onClick={() => setPage(page + 1)}
                 >
                   Next
                 </Button>
-              </span>
-            </nav>
+              </Stack>
+            </Box>
           )}
-        </section>
+        </Stack>
       )}
-    </div>
+    </Box>
   );
 }
 
@@ -383,97 +438,103 @@ function TagsPanel({
   }
 
   return (
-    <section
+    <Paper
+      component="section"
+      variant="outlined"
       id="tags-panel"
       aria-labelledby="tags-heading"
-      className="space-y-4 rounded-lg border bg-card p-4"
+      sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}
     >
-      <div className="flex items-center justify-between">
-        <h2 id="tags-heading" className="font-semibold">
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Typography id="tags-heading" variant="h3" component="h2">
           Tags
-        </h2>
-        <Button variant="ghost" size="icon" aria-label="Close tags" onClick={onClose}>
-          <X />
-        </Button>
-      </div>
-      <form
+        </Typography>
+        <IconButton size="small" aria-label="Close tags" onClick={onClose}>
+          <X size={18} />
+        </IconButton>
+      </Box>
+      <Box
+        component="form"
         key={editing ? editing.id + editing.name + editing.color : 'new'}
-        onSubmit={submit}
+        onSubmit={(event: FormEvent<HTMLFormElement>) => void submit(event)}
         aria-label={editing ? 'Edit tag ' + editing.name : 'Create tag'}
-        className="flex flex-wrap items-end gap-2"
+        sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 1 }}
       >
-        <label className="block min-w-48 flex-1 space-y-1.5 text-sm font-medium">
-          <span>Tag name *</span>
-          <input
+        <Box sx={{ flex: 1, minWidth: 192 }}>
+          <Field
+            label="Tag name"
             name="name"
             required
             maxLength={50}
             defaultValue={editing?.name}
-            className={controlClass}
           />
-        </label>
-        <label className="block space-y-1.5 text-sm font-medium">
-          <span>Color *</span>
-          <input
-            name="color"
-            type="color"
-            required
-            defaultValue={editing?.color ?? '#6366f1'}
-            className={cn(controlClass, 'w-20 cursor-pointer p-1')}
-          />
-        </label>
-        <Button type="submit" className="h-10" disabled={pending}>
+        </Box>
+        <Field
+          label="Color"
+          name="color"
+          type="color"
+          required
+          defaultValue={editing?.color ?? '#6366f1'}
+        />
+        <Button type="submit" variant="contained" sx={{ height: 40 }} disabled={pending}>
           {pending ? 'Working...' : editing ? 'Save tag' : 'Create tag'}
         </Button>
         {editing && (
-          <Button type="button" variant="ghost" className="h-10" onClick={() => setEditingId(null)}>
+          <Button type="button" sx={{ height: 40 }} onClick={() => setEditingId(null)}>
             Cancel editing
           </Button>
         )}
-      </form>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      </Box>
+      {error && <Alert severity="error">{error}</Alert>}
       {tags.length ? (
-        <ul className="flex flex-wrap gap-2">
+        <Box
+          component="ul"
+          sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, listStyle: 'none', m: 0, p: 0 }}
+        >
           {tags.map((tag) => (
-            <li
+            <Box
+              component="li"
               key={tag.id}
-              className="flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-3 text-sm"
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.5,
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 999,
+                py: 0.25,
+                pr: 0.5,
+                pl: 1.5,
+                typography: 'body2',
+              }}
             >
-              <span
-                className="mr-1 size-2.5 rounded-full"
-                style={{ backgroundColor: tag.color }}
-                aria-hidden
-              />
+              <Box component="span" sx={{ display: 'inline-flex', mr: 0.5 }}>
+                <TagDot color={tag.color} size={10} />
+              </Box>
               {tag.name}
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-7"
+              <IconButton
+                size="small"
                 aria-label={'Edit ' + tag.name}
                 onClick={() => setEditingId(tag.id)}
               >
-                <Pencil className="size-3.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-7"
+                <Pencil size={14} />
+              </IconButton>
+              <IconButton
+                size="small"
                 aria-label={'Delete ' + tag.name}
                 disabled={busy}
                 onClick={() => onDelete(tag)}
               >
-                <Trash2 className="size-3.5" />
-              </Button>
-            </li>
+                <Trash2 size={14} />
+              </IconButton>
+            </Box>
           ))}
-        </ul>
+        </Box>
       ) : (
-        <p className="text-sm text-muted-foreground">No tags yet.</p>
+        <Typography variant="body2" color="text.secondary">
+          No tags yet.
+        </Typography>
       )}
-    </section>
+    </Paper>
   );
 }

@@ -1,6 +1,20 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
+import Alert from '@mui/material/Alert';
+import Avatar from '@mui/material/Avatar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import Checkbox from '@mui/material/Checkbox';
+import Chip, { type ChipProps } from '@mui/material/Chip';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import InputAdornment from '@mui/material/InputAdornment';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import {
   ASSIGNABLE_ROLES,
   canAssignRole,
@@ -14,35 +28,55 @@ import {
   createInvitationRequestSchema,
   createWorkspaceRequestSchema,
 } from '@flowforge/shared-types';
-import { ActionForm, Field, controlClass } from '@/components/common/forms';
-import { Button } from '@/components/ui/button';
+import { ActionForm, Field, visuallyHidden } from '@/components/common/forms';
+import { PageHeader } from '@/components/common/page-header';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
 import { ProfileSettings } from './profile-settings';
 
 const PAGE_SIZE = 20;
 
-const ROLE_TONE: Record<string, string> = {
-  OWNER: 'bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200',
-  ADMIN: 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200',
-  EDITOR: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
-  VIEWER: 'bg-muted text-muted-foreground',
+const ROLE_TONE: Record<string, ChipProps['color']> = {
+  OWNER: 'primary',
+  ADMIN: 'info',
+  EDITOR: 'success',
+  VIEWER: 'default',
 };
 
 const roleLabel = (role: string) => role.charAt(0) + role.slice(1).toLowerCase();
 
+/** Bordered list inside a card; rows are separated by dividers. */
+const listSx = {
+  m: 0,
+  p: 0,
+  listStyle: 'none',
+  '& > li + li': { borderTop: 1, borderColor: 'divider' },
+} as const;
+
+const rowSx = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: 1.5,
+  px: 2,
+  py: 1.5,
+} as const;
+
+const emptyRowSx = {
+  px: 2,
+  py: 4,
+  textAlign: 'center',
+  typography: 'body2',
+  color: 'text.secondary',
+};
+
 function RoleBadge({ role }: { role: string }) {
-  return (
-    <span className={cn('rounded px-2 py-0.5 text-xs font-medium', ROLE_TONE[role])}>
-      {roleLabel(role)}
-    </span>
-  );
+  return <Chip variant="outlined" color={ROLE_TONE[role] ?? 'default'} label={roleLabel(role)} />;
 }
 
-function Avatar({ name }: { name: string }) {
+function MemberAvatar({ name }: { name: string }) {
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -50,12 +84,19 @@ function Avatar({ name }: { name: string }) {
     .map((part) => part[0]!.toUpperCase())
     .join('');
   return (
-    <span
+    <Avatar
       aria-hidden
-      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-medium text-accent-foreground"
+      sx={{
+        width: 36,
+        height: 36,
+        fontSize: '0.875rem',
+        fontWeight: 500,
+        bgcolor: 'action.selected',
+        color: 'text.primary',
+      }}
     >
       {initials || '?'}
-    </span>
+    </Avatar>
   );
 }
 
@@ -72,18 +113,31 @@ function SettingsSection({
   children: ReactNode;
 }) {
   return (
-    <section
+    <Box
+      component="section"
       aria-labelledby={id}
-      className="grid gap-4 border-t py-8 first:border-t-0 first:pt-0 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10"
+      sx={{
+        display: 'grid',
+        gap: { xs: 2, lg: 5 },
+        gridTemplateColumns: { lg: '16rem minmax(0, 1fr)' },
+        borderTop: 1,
+        borderColor: 'divider',
+        py: 4,
+        '&:first-of-type': { borderTop: 0, pt: 0 },
+      }}
     >
-      <div className="space-y-1">
-        <h2 id={id} className="text-base font-semibold">
+      <Box>
+        <Typography id={id} variant="h3" component="h2">
           {title}
-        </h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
-      <div className="min-w-0 space-y-4">{children}</div>
-    </section>
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          {description}
+        </Typography>
+      </Box>
+      <Stack spacing={2} sx={{ minWidth: 0 }}>
+        {children}
+      </Stack>
+    </Box>
   );
 }
 
@@ -134,15 +188,13 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage your account, your workspaces and who can use them.
-        </p>
-      </div>
+    <>
+      <PageHeader
+        title="Settings"
+        description="Manage your account, your workspaces and who can use them."
+      />
 
-      <div>
+      <Box>
         <SettingsSection
           id="profile-heading"
           title="Profile"
@@ -231,7 +283,8 @@ export function SettingsPage() {
             title="Members"
             description={`People with access to ${workspace.name} and their roles.`}
           >
-            <form
+            <Box
+              component="form"
               method="get"
               action="/settings"
               aria-label="Find members"
@@ -240,144 +293,172 @@ export function SettingsPage() {
                 setFilter(String(new FormData(event.currentTarget).get('search') ?? ''));
                 setMemberPage(1);
               }}
-              className="flex gap-2"
+              sx={{ display: 'flex', gap: 1 }}
             >
-              <label className="relative flex-1">
-                <span className="sr-only">Search members</span>
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden
-                />
-                <input
-                  name="search"
-                  type="search"
-                  maxLength={100}
-                  placeholder="Search by name or email"
-                  className={cn(controlClass, 'pl-9')}
-                />
-              </label>
-              <Button type="submit" variant="outline" className="h-10">
+              <TextField
+                name="search"
+                type="search"
+                placeholder="Search by name or email"
+                slotProps={{
+                  htmlInput: { maxLength: 100, 'aria-label': 'Search members' },
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Search size={16} aria-hidden />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
+              <Button type="submit" variant="outlined" sx={{ flexShrink: 0 }}>
                 Search
               </Button>
-            </form>
-            <p role="status" className={notice ? 'text-sm text-destructive' : 'sr-only'}>
+            </Box>
+            <Typography
+              role="status"
+              variant="body2"
+              color="error"
+              sx={notice ? undefined : visuallyHidden}
+            >
               {notice}
-            </p>
+            </Typography>
             {members.isLoading && <ListSkeleton label="Loading members..." rows={3} />}
             {members.error && (
-              <p role="alert" className="text-sm text-destructive">
+              <Alert severity="error" role="alert">
                 {members.error.message}
-              </p>
+              </Alert>
             )}
             {members.data && (
-              <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-                {members.data.data.map((member) => {
-                  const self = member.user.id === session?.user.id;
-                  const canManage = manage && canManageMember(workspace.role, member.role);
-                  return (
-                    <li key={member.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                      <Avatar name={member.user.name} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
-                          {member.user.name}
-                          {self && (
-                            <span className="font-normal text-muted-foreground"> (you)</span>
-                          )}
-                        </p>
-                        <p className="truncate text-sm text-muted-foreground">
-                          {member.user.email}
-                        </p>
-                      </div>
-                      {canManage ? (
-                        <ActionForm
-                          inline
-                          title={'Role for ' + member.user.name}
-                          action={'/api/v1' + base + '/members/' + member.id}
-                          submitLabel="Save role"
-                          onSubmit={async (data) => {
-                            await api(base + '/members/' + member.id, {
-                              method: 'PATCH',
-                              body: { role: data.get('role') },
-                            });
-                            await changed();
-                            return 'Role saved.';
-                          }}
-                        >
-                          <label>
-                            <span className="sr-only">Role</span>
-                            <select
+              <Card>
+                <Box component="ul" sx={listSx}>
+                  {members.data.data.map((member) => {
+                    const self = member.user.id === session?.user.id;
+                    const canManage = manage && canManageMember(workspace.role, member.role);
+                    return (
+                      <Box component="li" key={member.id} sx={rowSx}>
+                        <MemberAvatar name={member.user.name} />
+                        <Box sx={{ minWidth: 0, flex: 1 }}>
+                          <Typography variant="body2" noWrap sx={{ fontWeight: 500 }}>
+                            {member.user.name}
+                            {self && (
+                              <Box
+                                component="span"
+                                sx={{ fontWeight: 400, color: 'text.secondary' }}
+                              >
+                                {' '}
+                                (you)
+                              </Box>
+                            )}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary" noWrap>
+                            {member.user.email}
+                          </Typography>
+                        </Box>
+                        {canManage ? (
+                          <ActionForm
+                            inline
+                            title={'Role for ' + member.user.name}
+                            action={'/api/v1' + base + '/members/' + member.id}
+                            submitLabel="Save role"
+                            onSubmit={async (data) => {
+                              await api(base + '/members/' + member.id, {
+                                method: 'PATCH',
+                                body: { role: data.get('role') },
+                              });
+                              await changed();
+                              return 'Role saved.';
+                            }}
+                          >
+                            <Select
                               name="role"
                               defaultValue={member.role}
-                              className={cn(controlClass, 'h-9 w-32')}
+                              inputProps={{ 'aria-label': 'Role' }}
+                              sx={{ width: 128 }}
                             >
                               {assignable.map((role) => (
-                                <option key={role} value={role}>
+                                <MenuItem key={role} value={role}>
                                   {roleLabel(role)}
-                                </option>
+                                </MenuItem>
                               ))}
-                            </select>
-                          </label>
-                        </ActionForm>
-                      ) : (
-                        <RoleBadge role={member.role} />
-                      )}
-                      {member.role !== 'OWNER' && (self || canManage) && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => {
-                            void act(() =>
-                              api(base + '/members/' + member.id, { method: 'DELETE' }),
-                            );
-                          }}
-                        >
-                          {self ? 'Leave workspace' : 'Remove member'}
-                        </Button>
-                      )}
-                      {workspace.role === 'OWNER' && member.role !== 'OWNER' && (
-                        <details className="basis-full text-sm">
-                          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-                            Transfer ownership to {member.user.name}
-                          </summary>
-                          <div className="mt-2 rounded-lg border bg-muted/40 p-3">
-                            <ActionForm
-                              inline
-                              danger
-                              title={'Transfer ownership to ' + member.user.name}
-                              action={'/api/v1' + base + '/transfer-ownership'}
-                              submitLabel="Transfer ownership"
-                              onSubmit={async () => {
-                                await api(base + '/transfer-ownership', {
-                                  method: 'POST',
-                                  body: { memberId: member.id },
-                                });
-                                await changed();
+                            </Select>
+                          </ActionForm>
+                        ) : (
+                          <RoleBadge role={member.role} />
+                        )}
+                        {member.role !== 'OWNER' && (self || canManage) && (
+                          <Button
+                            size="small"
+                            color="error"
+                            disabled={busy}
+                            onClick={() => {
+                              void act(() =>
+                                api(base + '/members/' + member.id, { method: 'DELETE' }),
+                              );
+                            }}
+                          >
+                            {self ? 'Leave workspace' : 'Remove member'}
+                          </Button>
+                        )}
+                        {workspace.role === 'OWNER' && member.role !== 'OWNER' && (
+                          <Box
+                            component="details"
+                            sx={{
+                              flexBasis: '100%',
+                              typography: 'body2',
+                              '& > summary': {
+                                cursor: 'pointer',
+                                color: 'text.secondary',
+                                '&:hover': { color: 'text.primary' },
+                              },
+                            }}
+                          >
+                            <summary>Transfer ownership to {member.user.name}</summary>
+                            <Box
+                              sx={{
+                                mt: 1,
+                                p: 1.5,
+                                border: 1,
+                                borderColor: 'divider',
+                                borderRadius: 2,
+                                bgcolor: 'action.hover',
                               }}
                             >
-                              <label className="flex flex-1 items-center gap-2 self-center">
-                                <input
-                                  type="checkbox"
-                                  name="confirmTransfer"
-                                  required
-                                  className="size-4 accent-primary"
+                              <ActionForm
+                                inline
+                                danger
+                                title={'Transfer ownership to ' + member.user.name}
+                                action={'/api/v1' + base + '/transfer-ownership'}
+                                submitLabel="Transfer ownership"
+                                onSubmit={async () => {
+                                  await api(base + '/transfer-ownership', {
+                                    method: 'POST',
+                                    body: { memberId: member.id },
+                                  });
+                                  await changed();
+                                }}
+                              >
+                                <FormControlLabel
+                                  control={
+                                    <Checkbox name="confirmTransfer" required size="small" />
+                                  }
+                                  label="I understand I will become an Admin."
+                                  slotProps={{ typography: { variant: 'body2' } }}
+                                  sx={{ flex: 1, alignSelf: 'center', m: 0 }}
                                 />
-                                I understand I will become an Admin.
-                              </label>
-                            </ActionForm>
-                          </div>
-                        </details>
-                      )}
-                    </li>
-                  );
-                })}
-                {members.data.data.length === 0 && (
-                  <li className="px-4 py-8 text-center text-sm text-muted-foreground">
-                    {filter ? 'No members match this search.' : 'No members on this page.'}
-                  </li>
-                )}
-              </ul>
+                              </ActionForm>
+                            </Box>
+                          </Box>
+                        )}
+                      </Box>
+                    );
+                  })}
+                  {members.data.data.length === 0 && (
+                    <Box component="li" sx={emptyRowSx}>
+                      {filter ? 'No members match this search.' : 'No members on this page.'}
+                    </Box>
+                  )}
+                </Box>
+              </Card>
             )}
             {members.data && (
               <Pagination
@@ -396,7 +477,7 @@ export function SettingsPage() {
             title="Invitations"
             description="Invite teammates by email. Links expire after 7 days."
           >
-            <div className="rounded-xl border bg-card p-5">
+            <Card sx={{ p: 2.5 }}>
               <ActionForm
                 inline
                 title="Invite a teammate"
@@ -411,7 +492,7 @@ export function SettingsPage() {
                   return 'Invitation sent.';
                 }}
               >
-                <div className="min-w-56 flex-1">
+                <Box sx={{ minWidth: 224, flex: 1 }}>
                   <Field
                     label="Teammate email"
                     name="email"
@@ -420,58 +501,62 @@ export function SettingsPage() {
                     maxLength={255}
                     required
                   />
-                </div>
-                <label className="block space-y-1.5 text-sm font-medium">
-                  <span className="block">Invitation role</span>
-                  <select
-                    name="role"
-                    defaultValue={'EDITOR' satisfies AssignableRole}
-                    className={cn(controlClass, 'w-36')}
-                  >
-                    {assignable.map((role) => (
-                      <option key={role} value={role}>
-                        {roleLabel(role)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                </Box>
+                <TextField
+                  select
+                  label="Invitation role"
+                  name="role"
+                  defaultValue={'EDITOR' satisfies AssignableRole}
+                  sx={{ width: 144 }}
+                >
+                  {assignable.map((role) => (
+                    <MenuItem key={role} value={role}>
+                      {roleLabel(role)}
+                    </MenuItem>
+                  ))}
+                </TextField>
               </ActionForm>
-            </div>
-            <div className="space-y-2">
-              <h3 className="text-sm font-medium">Pending invitations</h3>
+            </Card>
+            <Stack spacing={1}>
+              <Typography variant="h4" component="h3" sx={{ fontSize: '0.875rem' }}>
+                Pending invitations
+              </Typography>
               {invitations.isLoading && <ListSkeleton label="Loading invitations..." rows={2} />}
               {invitations.error && (
-                <p role="alert" className="text-sm text-destructive">
+                <Alert severity="error" role="alert">
                   {invitations.error.message}
-                </p>
+                </Alert>
               )}
               {invitations.data && (
-                <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-                  {invitations.data.data.map((invite) => (
-                    <li key={invite.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                      <span className="min-w-0 flex-1 truncate text-sm">{invite.email}</span>
-                      <RoleBadge role={invite.role} />
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy}
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        onClick={() => {
-                          void act(() =>
-                            api(base + '/invitations/' + invite.id, { method: 'DELETE' }),
-                          );
-                        }}
-                      >
-                        Revoke invitation
-                      </Button>
-                    </li>
-                  ))}
-                  {invitations.data.data.length === 0 && (
-                    <li className="px-4 py-6 text-center text-sm text-muted-foreground">
-                      No pending invitations.
-                    </li>
-                  )}
-                </ul>
+                <Card>
+                  <Box component="ul" sx={listSx}>
+                    {invitations.data.data.map((invite) => (
+                      <Box component="li" key={invite.id} sx={rowSx}>
+                        <Typography variant="body2" noWrap sx={{ minWidth: 0, flex: 1 }}>
+                          {invite.email}
+                        </Typography>
+                        <RoleBadge role={invite.role} />
+                        <Button
+                          size="small"
+                          color="error"
+                          disabled={busy}
+                          onClick={() => {
+                            void act(() =>
+                              api(base + '/invitations/' + invite.id, { method: 'DELETE' }),
+                            );
+                          }}
+                        >
+                          Revoke invitation
+                        </Button>
+                      </Box>
+                    ))}
+                    {invitations.data.data.length === 0 && (
+                      <Box component="li" sx={{ ...emptyRowSx, py: 3 }}>
+                        No pending invitations.
+                      </Box>
+                    )}
+                  </Box>
+                </Card>
               )}
               {invitations.data && (
                 <Pagination
@@ -481,11 +566,11 @@ export function SettingsPage() {
                   onChange={setInvitationPage}
                 />
               )}
-            </div>
+            </Stack>
           </SettingsSection>
         )}
-      </div>
-    </div>
+      </Box>
+    </>
   );
 }
 
@@ -504,26 +589,39 @@ function Pagination({
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   if (pages <= 1 && page <= 1) return null;
   return (
-    <nav
+    <Box
+      component="nav"
       aria-label={label}
-      className="flex items-center justify-between gap-3 text-sm text-muted-foreground"
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 1.5,
+        typography: 'body2',
+        color: 'text.secondary',
+      }}
     >
       <span>
         Page {page} of {pages} · {total} total
       </span>
-      <span className="flex gap-2">
-        <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+      <Box component="span" sx={{ display: 'flex', gap: 1 }}>
+        <Button
+          variant="outlined"
+          size="small"
+          disabled={page <= 1}
+          onClick={() => onChange(page - 1)}
+        >
           Previous
         </Button>
         <Button
-          variant="outline"
-          size="sm"
+          variant="outlined"
+          size="small"
           disabled={page >= pages}
           onClick={() => onChange(page + 1)}
         >
           Next
         </Button>
-      </span>
-    </nav>
+      </Box>
+    </Box>
   );
 }
