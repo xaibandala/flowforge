@@ -142,8 +142,8 @@ export function StatsPanel({ workspaceId }: { workspaceId: string }) {
                   <YAxis allowDecimals={false} fontSize={12} width={32} />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="success" name="Succeeded" stackId="runs" fill="#059669" />
-                  <Bar dataKey="failed" name="Failed" stackId="runs" fill="#dc2626" />
+                  <Bar dataKey="success" name="Succeeded" stackId="runs" fill="#46d369" />
+                  <Bar dataKey="failed" name="Failed" stackId="runs" fill="#e50914" />
                 </BarChart>
               </ResponsiveContainer>
             </Box>

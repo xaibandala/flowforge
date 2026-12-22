@@ -2,9 +2,9 @@
    page background before React loads, so the saved dark theme does not flash white. The colours
    match the theme's background.default. */
 html {
-  background: #f8f9fb;
+  background: #f3f3f3;
 }
 html.dark {
   color-scheme: dark;
-  background: #13151c;
+  background: #141414;
 }

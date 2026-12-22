@@ -18,12 +18,13 @@ import Typography from '@mui/material/Typography';
 import { Eye, EyeOff } from 'lucide-react';
 
 /** Hides content visually but keeps it for screen readers. */
+// Explicit px strings: in MUI sx, width: 1 means 100% and m: -1 means -8px.
 export const visuallyHidden = {
   position: 'absolute',
-  width: 1,
-  height: 1,
-  p: 0,
-  m: -1,
+  width: '1px',
+  height: '1px',
+  padding: 0,
+  margin: '-1px',
   overflow: 'hidden',
   clip: 'rect(0 0 0 0)',
   whiteSpace: 'nowrap',

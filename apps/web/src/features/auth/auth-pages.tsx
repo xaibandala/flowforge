@@ -26,9 +26,9 @@ import { AppLoading } from '@/components/app-loading';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 
 const PREVIEW_NODES = [
-  { label: 'Webhook received', detail: 'POST /orders', tone: '#38bdf8' },
-  { label: 'Transform data', detail: 'Pick total and email', tone: '#a78bfa' },
-  { label: 'Send email', detail: 'Order confirmation', tone: '#34d399' },
+  { label: 'Webhook received', detail: 'POST /orders', tone: '#e50914' },
+  { label: 'Transform data', detail: 'Pick total and email', tone: '#f5c518' },
+  { label: 'Send email', detail: 'Order confirmation', tone: '#46d369' },
 ];
 
 /** A link to a route, styled as a primary text link. */
@@ -62,8 +62,8 @@ function AuthShowcase() {
         justifyContent: 'space-between',
         overflow: 'hidden',
         p: 5,
-        bgcolor: 'primary.main',
-        color: 'primary.contrastText',
+        bgcolor: '#141414',
+        color: '#ffffff',
       }}
     >
       <Box
@@ -73,7 +73,7 @@ function AuthShowcase() {
           position: 'absolute',
           inset: 0,
           background:
-            'radial-gradient(circle at 20% 20%, rgba(255,255,255,0.18), transparent 45%), radial-gradient(circle at 80% 80%, rgba(255,255,255,0.12), transparent 40%)',
+            'radial-gradient(ellipse at 15% 0%, rgba(229,9,20,0.55), transparent 55%), radial-gradient(ellipse at 100% 100%, rgba(229,9,20,0.35), transparent 50%), linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.6))',
         }}
       />
       <Link

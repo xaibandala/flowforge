@@ -3,44 +3,55 @@ import type { Theme } from './theme-provider';
 
 const FONT = "'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
 
+/** Signature red, used for filled buttons and accents in both modes (white text: 6:1). */
+const RED = '#e50914';
+
 const PALETTES = {
   light: {
-    primary: { main: '#4f46e5', contrastText: '#ffffff' },
-    background: { default: '#f8f9fb', paper: '#ffffff' },
-    text: { primary: '#1f2330', secondary: '#667085' },
-    divider: '#e6e8ee',
+    primary: { main: RED, dark: '#b20710', light: '#f6121d', contrastText: '#ffffff' },
+    background: { default: '#f3f3f3', paper: '#ffffff' },
+    text: { primary: '#141414', secondary: '#5f5f5f' },
+    divider: '#e2e2e2',
+    // Red text on white is readable as is.
+    accentText: RED,
   },
   dark: {
-    primary: { main: '#8b8cf8', contrastText: '#12131a' },
-    background: { default: '#13151c', paper: '#1a1d26' },
-    text: { primary: '#eef0f5', secondary: '#9aa1b2' },
-    divider: '#2a2e3a',
+    primary: { main: RED, dark: '#b20710', light: '#ff4d57', contrastText: '#ffffff' },
+    background: { default: '#141414', paper: '#1c1c1c' },
+    text: { primary: '#ffffff', secondary: '#b3b3b3' },
+    divider: '#2f2f2f',
+    // Pure red text on near-black is only 3:1, so links and text buttons use a lighter red.
+    accentText: '#ff4d57',
   },
 } as const;
 
 /**
- * The app's MUI theme for one colour mode. The mode itself comes from ThemeProvider (the
- * `dark` class on <html>, set before first paint), so the toggle and saved choice keep working.
+ * The app's MUI theme for one colour mode: near-black (dark) or off-white (light) surfaces with
+ * a bold red accent. The mode itself comes from ThemeProvider (the `dark` class on <html>, set
+ * before first paint), so the toggle and saved choice keep working.
  */
 export function createAppTheme(mode: Theme): MuiTheme {
-  const palette = PALETTES[mode];
+  const { accentText, ...palette } = PALETTES[mode];
+  const dark = mode === 'dark';
   return createTheme({
     palette: {
       mode,
       ...palette,
-      success: { main: mode === 'dark' ? '#34d399' : '#059669' },
-      warning: { main: mode === 'dark' ? '#fbbf24' : '#d97706' },
-      error: { main: mode === 'dark' ? '#f87171' : '#dc2626' },
-      info: { main: mode === 'dark' ? '#38bdf8' : '#0284c7' },
+      secondary: { main: dark ? '#e5e5e5' : '#333333' },
+      success: { main: dark ? '#46d369' : '#1e8e3e' },
+      warning: { main: dark ? '#f5c518' : '#b26a00' },
+      error: { main: dark ? '#ff6b6b' : '#c62828' },
+      info: { main: dark ? '#54b9ff' : '#0b6bcb' },
+      action: { hover: alpha(dark ? '#ffffff' : '#000000', dark ? 0.06 : 0.04) },
     },
-    shape: { borderRadius: 8 },
+    shape: { borderRadius: 4 },
     typography: {
       fontFamily: FONT,
-      h1: { fontSize: '1.5rem', fontWeight: 600, letterSpacing: '-0.01em' },
-      h2: { fontSize: '1.125rem', fontWeight: 600 },
-      h3: { fontSize: '1rem', fontWeight: 600 },
-      h4: { fontSize: '0.9375rem', fontWeight: 600 },
-      button: { textTransform: 'none', fontWeight: 500 },
+      h1: { fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.02em' },
+      h2: { fontSize: '1.125rem', fontWeight: 700 },
+      h3: { fontSize: '1rem', fontWeight: 700 },
+      h4: { fontSize: '0.9375rem', fontWeight: 700 },
+      button: { textTransform: 'none', fontWeight: 600 },
     },
     components: {
       MuiCssBaseline: {
@@ -48,32 +59,77 @@ export function createAppTheme(mode: Theme): MuiTheme {
       },
       MuiButton: {
         defaultProps: { disableElevation: true },
-        styleOverrides: { root: { borderRadius: 8 } },
+        styleOverrides: { root: { borderRadius: 4 } },
+        variants: [
+          {
+            props: { variant: 'contained', color: 'primary' },
+            style: { '&:hover': { backgroundColor: palette.primary.light } },
+          },
+          {
+            props: { variant: 'outlined', color: 'primary' },
+            style: { color: accentText, borderColor: alpha(accentText, 0.5) },
+          },
+          { props: { variant: 'text', color: 'primary' }, style: { color: accentText } },
+        ],
       },
-      MuiButtonBase: { defaultProps: { disableRipple: false } },
+      MuiLink: { styleOverrides: { root: { color: accentText } } },
       MuiTextField: { defaultProps: { size: 'small', fullWidth: true } },
       MuiSelect: { defaultProps: { size: 'small' } },
       MuiFormControl: { defaultProps: { size: 'small' } },
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: {
+            backgroundColor: dark ? '#262626' : '#ffffff',
+            '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: accentText },
+          },
+        },
+      },
+      MuiInputLabel: {
+        styleOverrides: { root: { '&.Mui-focused': { color: palette.text.secondary } } },
+      },
       MuiCard: {
         defaultProps: { variant: 'outlined' },
-        styleOverrides: { root: { borderRadius: 12 } },
+        styleOverrides: { root: { borderRadius: 6 } },
       },
-      MuiPaper: { styleOverrides: { outlined: { borderColor: palette.divider } } },
-      MuiChip: { defaultProps: { size: 'small' }, styleOverrides: { root: { fontWeight: 500 } } },
-      MuiDialog: { styleOverrides: { paper: { borderRadius: 12 } } },
+      MuiPaper: {
+        styleOverrides: {
+          root: { backgroundImage: 'none' },
+          outlined: { borderColor: palette.divider },
+        },
+      },
+      MuiChip: { defaultProps: { size: 'small' }, styleOverrides: { root: { fontWeight: 600 } } },
+      MuiDialog: { styleOverrides: { paper: { borderRadius: 6 } } },
       MuiTableCell: {
         styleOverrides: {
-          head: { fontSize: '0.75rem', fontWeight: 500, color: palette.text.secondary },
+          head: {
+            fontSize: '0.75rem',
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+            color: palette.text.secondary,
+          },
         },
       },
       MuiListItemButton: {
         styleOverrides: {
           root: {
-            borderRadius: 8,
+            borderRadius: 4,
             '&.active': {
-              backgroundColor: alpha(palette.primary.main, mode === 'dark' ? 0.18 : 0.1),
-              color: palette.primary.main,
-              '& .MuiListItemIcon-root': { color: palette.primary.main },
+              backgroundColor: alpha(RED, dark ? 0.16 : 0.08),
+              color: palette.text.primary,
+              fontWeight: 700,
+              boxShadow: `inset 3px 0 0 ${RED}`,
+              '& .MuiListItemIcon-root': { color: accentText },
+            },
+          },
+        },
+      },
+      MuiToggleButton: {
+        styleOverrides: {
+          root: {
+            '&.Mui-selected': {
+              backgroundColor: alpha(RED, dark ? 0.2 : 0.1),
+              color: palette.text.primary,
             },
           },
         },
