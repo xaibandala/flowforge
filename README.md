@@ -4,7 +4,7 @@ A visual workflow automation platform in the spirit of n8n, Zapier and Make. You
 
 > **Status: complete (Phases 1–16).** The public demo needs a server; the deploy pipeline and guide are ready ([deployment.md](docs/deployment/deployment.md)). Progress log: [progress.md](docs/development/progress.md).
 
-**Demo:** not hosted yet. Locally, `pnpm db:seed` creates a demo account (`demo@flowforge.local` / `flowforge demo 2026`) with three sample workflows.
+**Demo:** not hosted yet. Locally, `pnpm db:seed` creates a demo account (`demo@flowforge.local` / `flowforge demo 2026`) with three sample workflows, plus dummy teammates, tags, credentials, workflows and 30 days of run history (skip that part with `SEED_DEMO_DATA=false`).
 
 ## What it does
 

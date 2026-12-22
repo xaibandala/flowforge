@@ -2,7 +2,7 @@ import type { WorkflowGraph } from '@flowforge/shared-types';
 
 type Node = WorkflowGraph['nodes'][number];
 
-const node = (
+export const node = (
   id: string,
   type: string,
   name: string,
@@ -20,7 +20,7 @@ const node = (
   settings: {},
 });
 
-const edge = (source: string, target: string, sourceHandle = 'main') => ({
+export const edge = (source: string, target: string, sourceHandle = 'main') => ({
   id: `${source}-${sourceHandle}-${target}`,
   source,
   target,
@@ -28,7 +28,7 @@ const edge = (source: string, target: string, sourceHandle = 'main') => ({
   targetHandle: 'main',
 });
 
-const get = (url: string) => ({
+export const get = (url: string) => ({
   method: 'GET',
   url,
   headers: {},

@@ -1,12 +1,14 @@
 /**
  * `pnpm db:seed`: a demo account with sample workflows (R19, Phase 14). Safe to run again:
- * the account and workflows are created only when missing. Refused in production unless
+ * the account and workflows are created only when missing. Unless SEED_DEMO_DATA=false, it also
+ * adds dummy teammates, tags, credentials, workflows and 30 days of run history (seed/demo-data.ts). Refused in production unless
  * DEMO_MODE is on.
  */
 import { createPrismaClient, type Prisma } from '@flowforge/database';
-import { loadEnv } from '@flowforge/server-common';
+import { keyring, loadEnv } from '@flowforge/server-common';
 import { PasswordService } from './modules/auth/password.service.js';
 import { createWorkspaceWithOwner } from './modules/workspaces/workspace-factory.js';
+import { seedDemoData } from './seed/demo-data.js';
 import { SAMPLE_WORKFLOWS } from './seed/sample-workflows.js';
 
 const env = loadEnv();
@@ -55,6 +57,17 @@ try {
       },
     });
     console.log(`Added the draft "${sample.name}".`);
+  }
+
+  if (process.env['SEED_DEMO_DATA'] !== 'false') {
+    const added = await seedDemoData(prisma, {
+      workspaceId: workspace.id,
+      ownerId: user.id,
+      // Teammates sign in with the same password as the seeded account.
+      passwordHash: await new PasswordService().hash(password),
+      keys: keyring(env),
+    });
+    if (!added) console.log('Dummy data is already there; nothing added.');
   }
 } catch (error) {
   console.error(`Seeding stopped: ${(error as Error).message}`);
