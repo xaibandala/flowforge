@@ -64,7 +64,9 @@ describe('routes', () => {
     renderAt('/');
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Active workspace' })).toHaveValue('workspace-1');
+    expect(screen.getByRole('combobox', { name: 'Active workspace' })).toHaveTextContent(
+      'Ada workspace',
+    );
   });
 
   it('redirects signed-out users to accessible sign-in fields', async () => {

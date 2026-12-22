@@ -1,6 +1,18 @@
+import { useState } from 'react';
+import { Link as RouterLink, NavLink, Outlet } from 'react-router';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
+import List from '@mui/material/List';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Typography from '@mui/material/Typography';
 import {
   Activity,
-  ChevronsUpDown,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -8,21 +20,15 @@ import {
   Settings,
   Workflow,
 } from 'lucide-react';
-import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
-import { Button } from '@/components/ui/button';
-import { Breadcrumbs } from './breadcrumbs';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
-import { cn } from '@/lib/utils';
+import { Breadcrumbs } from './breadcrumbs';
 
 interface NavItem {
   label: string;
   icon: LucideIcon;
-  to?: string;
-  /** Roadmap phase that adds the page; the item is shown disabled until then. */
-  phase?: number;
+  to: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -33,66 +39,122 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Settings', icon: Settings, to: '/settings' },
 ];
 
+const SIDEBAR_WIDTH = 240;
+const HEADER_HEIGHT = 56;
+
 export function AppShell() {
   const { session, signOut } = useAuth();
   const { workspace, select } = useWorkspace();
   const [logoutError, setLogoutError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
+
   return (
-    <div className="flex min-h-screen">
-      <a
+    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+      <Box
+        component="a"
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-background focus:p-4"
+        sx={{
+          position: 'absolute',
+          left: -9999,
+          zIndex: 'tooltip',
+          p: 2,
+          bgcolor: 'background.paper',
+          '&:focus': { left: 8, top: 8 },
+        }}
       >
         Skip to content
-      </a>
-      <aside className="hidden w-60 shrink-0 flex-col border-r bg-sidebar md:flex">
-        <div className="flex h-14 items-center gap-2 border-b px-5">
-          <img src="/favicon.svg" alt="" className="size-6" />
-          <span className="font-semibold tracking-tight">FlowForge</span>
-        </div>
-        <nav aria-label="Main" className="flex flex-1 flex-col gap-1 p-3">
-          {NAV_ITEMS.map((item) => (
-            <NavEntry key={item.label} item={item} />
-          ))}
-        </nav>
-      </aside>
+      </Box>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4 md:px-8">
-          <img src="/favicon.svg" alt="" className="size-6 md:hidden" />
-          <label className="relative flex min-w-0 items-center">
-            <span className="sr-only">Active workspace</span>
-            <select
-              value={workspace?.id ?? ''}
-              onChange={(event) => select(event.target.value)}
-              className="workspace-select h-9 max-w-56 min-w-0 cursor-pointer truncate rounded-md border bg-background py-1 pr-8 pl-3 text-sm font-medium shadow-xs outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            >
-              {session?.workspaces.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-            <ChevronsUpDown
-              className="pointer-events-none absolute right-2.5 size-4 text-muted-foreground"
-              aria-hidden
-            />
-          </label>
-          <div className="ml-auto flex items-center gap-2">
+      <Box
+        component="aside"
+        sx={{
+          display: { xs: 'none', md: 'flex' },
+          flexDirection: 'column',
+          width: SIDEBAR_WIDTH,
+          flexShrink: 0,
+          borderRight: 1,
+          borderColor: 'divider',
+          bgcolor: 'background.paper',
+        }}
+      >
+        <Box
+          sx={{
+            height: HEADER_HEIGHT,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.25,
+            px: 2.5,
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
+        >
+          <img src="/favicon.svg" alt="" width={24} height={24} />
+          <Typography sx={{ fontWeight: 600, letterSpacing: '-0.01em' }}>FlowForge</Typography>
+        </Box>
+        <Box component="nav" aria-label="Main" sx={{ p: 1.5 }}>
+          <List disablePadding sx={{ display: 'grid', gap: 0.5 }}>
+            {NAV_ITEMS.map((item) => (
+              <NavEntry key={item.label} item={item} />
+            ))}
+          </List>
+        </Box>
+      </Box>
+
+      <Box sx={{ display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column' }}>
+        <Box
+          component="header"
+          sx={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 'appBar',
+            height: HEADER_HEIGHT,
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.5,
+            px: { xs: 2, md: 4 },
+            borderBottom: 1,
+            borderColor: 'divider',
+            bgcolor: 'background.paper',
+          }}
+        >
+          <Box sx={{ display: { md: 'none' } }}>
+            <img src="/favicon.svg" alt="" width={24} height={24} />
+          </Box>
+          <Select
+            size="small"
+            value={workspace?.id ?? ''}
+            onChange={(event) => select(event.target.value)}
+            inputProps={{ 'aria-label': 'Active workspace' }}
+            sx={{ minWidth: 160, maxWidth: 240, fontWeight: 500, fontSize: '0.875rem' }}
+          >
+            {session?.workspaces.map((item) => (
+              <MenuItem key={item.id} value={item.id}>
+                {item.name}
+              </MenuItem>
+            ))}
+          </Select>
+          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>
             {session && (
-              <span
-                className="hidden max-w-56 truncate text-sm text-muted-foreground sm:inline"
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                noWrap
                 title={session.user.email}
+                sx={{ display: { xs: 'none', sm: 'block' }, maxWidth: 220 }}
               >
                 {session.user.name || session.user.email}
-              </span>
+              </Typography>
             )}
             <ThemeToggle />
             <Button
-              variant="outline"
-              size="sm"
+              variant="outlined"
+              color="inherit"
+              size="small"
               disabled={signingOut}
+              startIcon={<LogOut size={16} />}
+              aria-label="Sign out"
+              sx={{ borderColor: 'divider' }}
               onClick={() => {
                 setSigningOut(true);
                 void signOut()
@@ -100,77 +162,77 @@ export function AppShell() {
                   .finally(() => setSigningOut(false));
               }}
             >
-              <LogOut aria-hidden />
-              <span className="hidden sm:inline">{signingOut ? 'Signing out...' : 'Sign out'}</span>
-              <span className="sr-only sm:hidden">Sign out</span>
+              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                {signingOut ? 'Signing out...' : 'Sign out'}
+              </Box>
             </Button>
-          </div>
-        </header>
+          </Box>
+        </Box>
         {logoutError && (
-          <p role="alert" className="px-4 py-2 text-sm text-destructive md:px-8">
+          <Alert severity="error" square>
             {logoutError}
-          </p>
+          </Alert>
         )}
-        {!session?.user.emailVerified && (
-          <p className="border-b bg-accent px-4 py-3 text-sm md:px-8">
+        {session && !session.user.emailVerified && (
+          <Alert severity="info" square>
             Check your inbox to verify your email.{' '}
-            <Link to="/settings" className="underline">
+            <Link component={RouterLink} to="/settings">
               Resend verification
             </Link>
-          </p>
+          </Alert>
         )}
-        <nav
+        <Box
+          component="nav"
           aria-label="Mobile"
-          className="flex gap-1 overflow-x-auto border-b px-2 py-2 md:hidden"
+          sx={{
+            display: { xs: 'flex', md: 'none' },
+            gap: 0.5,
+            overflowX: 'auto',
+            px: 1,
+            py: 1,
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
         >
           {NAV_ITEMS.map((item) => (
-            <NavEntry key={item.label} item={item} />
+            <NavEntry key={item.label} item={item} compact />
           ))}
-        </nav>
-        <main id="main-content" className="flex-1 px-4 py-6 md:px-8 md:py-8">
+        </Box>
+        <Box
+          component="main"
+          id="main-content"
+          sx={{ flex: 1, px: { xs: 2, md: 4 }, py: { xs: 3, md: 4 } }}
+        >
           <Breadcrumbs />
           <Outlet />
-        </main>
-      </div>
-    </div>
+        </Box>
+      </Box>
+    </Box>
   );
 }
 
-const itemClass = 'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium';
-
-function NavEntry({ item }: { item: NavItem }) {
+function NavEntry({ item, compact = false }: { item: NavItem; compact?: boolean }) {
   const Icon = item.icon;
-
-  if (!item.to) {
-    return (
-      <span
-        className={cn(itemClass, 'cursor-not-allowed text-muted-foreground/60')}
-        aria-disabled="true"
-        title={`Available from roadmap phase ${item.phase}`}
-      >
-        <Icon className="size-4" aria-hidden />
-        {item.label}
-        <span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase">Soon</span>
-      </span>
-    );
-  }
-
   return (
-    <NavLink
+    <ListItemButton
+      component={NavLink}
       to={item.to}
-      end
-      className={({ isActive }) =>
-        cn(
-          itemClass,
-          'transition-colors',
-          isActive
-            ? 'bg-accent text-accent-foreground'
-            : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-        )
-      }
+      end={item.to === '/'}
+      sx={{
+        py: compact ? 0.75 : 1,
+        px: 1.5,
+        flexGrow: 0,
+        color: 'text.secondary',
+        whiteSpace: 'nowrap',
+      }}
     >
-      <Icon className="size-4" aria-hidden />
-      {item.label}
-    </NavLink>
+      <ListItemIcon sx={{ minWidth: compact ? 28 : 34, color: 'inherit' }}>
+        <Icon size={18} aria-hidden />
+      </ListItemIcon>
+      <ListItemText
+        primary={item.label}
+        slotProps={{ primary: { sx: { fontSize: '0.875rem', fontWeight: 500 } } }}
+      />
+    </ListItemButton>
   );
 }

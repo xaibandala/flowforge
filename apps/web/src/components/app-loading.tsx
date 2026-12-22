@@ -1,14 +1,21 @@
+import CircularProgress from '@mui/material/CircularProgress';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+
 /** Full-screen loading state shown while the app restores the session. */
 export function AppLoading({ label = 'Restoring your session...' }: { label?: string }) {
   return (
-    <div role="status" className="flex min-h-screen flex-col items-center justify-center gap-4">
-      <img src="/favicon.svg" alt="" className="size-10" />
-      <span className="font-semibold tracking-tight">FlowForge</span>
-      <span
-        aria-hidden
-        className="size-5 animate-spin rounded-full border-2 border-muted border-t-primary motion-reduce:animate-none"
-      />
-      <span className="text-sm text-muted-foreground">{label}</span>
-    </div>
+    <Stack
+      role="status"
+      spacing={2}
+      sx={{ minHeight: '100vh', alignItems: 'center', justifyContent: 'center' }}
+    >
+      <img src="/favicon.svg" alt="" width={40} height={40} />
+      <Typography sx={{ fontWeight: 600 }}>FlowForge</Typography>
+      <CircularProgress size={22} aria-hidden />
+      <Typography variant="body2" color="text.secondary">
+        {label}
+      </Typography>
+    </Stack>
   );
 }

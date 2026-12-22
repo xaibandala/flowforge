@@ -6,64 +6,104 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { Eye, EyeOff } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
+/** @deprecated Tailwind classes from before the MUI migration; removed once no page uses them. */
 export const controlClass =
-  'h-10 w-full rounded-md border border-muted-foreground/40 bg-background px-3 text-sm shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'h-10 w-full rounded-md border border-muted-foreground/40 bg-background px-3 text-sm';
+/** @deprecated See controlClass. */
 export const actionClass =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground shadow-xs hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground';
 
+/** Hides content visually but keeps it for screen readers. */
+export const visuallyHidden = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  p: 0,
+  m: -1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+} as const;
+
+type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'color'> & {
+  label: string;
+  hint?: string;
+};
+
+/**
+ * A labelled text input (MUI TextField). Passwords get a visibility button. Native constraints
+ * (required, minLength, maxLength, type) stay on the <input>, so the browser validates on submit.
+ */
 export function Field({
   label,
   hint,
-  ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
-  const id = useId();
+  name,
+  type,
+  required,
+  defaultValue,
+  value,
+  onChange,
+  placeholder,
+  autoComplete,
+  autoFocus,
+  disabled,
+  id,
+  ...input
+}: FieldProps) {
   const [visible, setVisible] = useState(false);
-  const password = props.type === 'password';
+  const password = type === 'password';
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium">
-        {label}
-        {props.required ? ' *' : ''}
-      </label>
-      <div className="relative">
-        <input
-          {...props}
-          id={id}
-          type={password && visible ? 'text' : props.type}
-          aria-describedby={hint ? id + '-hint' : undefined}
-          className={cn(
-            controlClass,
-            props.type === 'color' && 'w-20 cursor-pointer p-1',
-            password && 'pr-10',
-          )}
-        />
-        {password && (
-          // One fixed name with aria-pressed, so screen readers announce the state change.
-          <button
-            type="button"
-            aria-label="Show password"
-            aria-pressed={visible}
-            title={visible ? 'Hide password' : 'Show password'}
-            onClick={() => setVisible(!visible)}
-            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {visible ? (
-              <EyeOff className="size-4" aria-hidden />
-            ) : (
-              <Eye className="size-4" aria-hidden />
-            )}
-          </button>
-        )}
-      </div>
-      {hint && (
-        <p id={id + '-hint'} className="text-sm text-muted-foreground">
-          {hint}
-        </p>
-      )}
-    </div>
+    <TextField
+      id={id}
+      label={label}
+      name={name}
+      type={password && visible ? 'text' : type}
+      required={required}
+      defaultValue={defaultValue}
+      value={value}
+      onChange={onChange as never}
+      placeholder={placeholder}
+      autoComplete={autoComplete}
+      autoFocus={autoFocus}
+      disabled={disabled}
+      helperText={hint}
+      slotProps={{
+        htmlInput: input,
+        inputLabel: type === 'color' ? { shrink: true } : undefined,
+        input: password
+          ? {
+              endAdornment: (
+                <InputAdornment position="end">
+                  {/* One fixed name with aria-pressed, so screen readers announce the change. */}
+                  <IconButton
+                    edge="end"
+                    size="small"
+                    aria-label="Show password"
+                    aria-pressed={visible}
+                    title={visible ? 'Hide password' : 'Show password'}
+                    onClick={() => setVisible(!visible)}
+                  >
+                    {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }
+          : undefined,
+      }}
+      sx={type === 'color' ? { width: 96 } : undefined}
+    />
   );
 }
 
@@ -95,7 +135,7 @@ export function ActionForm({
   onSubmit: (data: FormData, form: HTMLFormElement) => Promise<string | void>;
 }) {
   const id = useId();
-  const errorRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -120,98 +160,110 @@ export function ActionForm({
   const feedback = (
     <>
       {error && (
-        <p
+        <Alert
           ref={errorRef}
           tabIndex={-1}
           role="alert"
-          className={cn(
-            'text-sm text-destructive',
-            inline && 'basis-full',
-            plain && 'rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2',
-          )}
+          severity="error"
+          variant={inline ? 'standard' : 'outlined'}
+          sx={inline ? { flexBasis: '100%' } : undefined}
         >
           {error}
-        </p>
+        </Alert>
       )}
-      <p
-        role="status"
-        className={cn(
-          'text-sm text-muted-foreground',
-          inline && 'basis-full',
-          plain && message && 'rounded-md border bg-muted px-3 py-2 text-foreground',
-          !message && 'sr-only',
+      {/* Always rendered so screen readers announce new messages. */}
+      <Box role="status" sx={message ? { flexBasis: inline ? '100%' : undefined } : visuallyHidden}>
+        {message && (
+          <Alert role="none" severity="success" variant={inline ? 'standard' : 'outlined'}>
+            {message}
+          </Alert>
         )}
-      >
-        {message}
-      </p>
+      </Box>
     </>
   );
   const button = (
-    <button
+    <Button
       type="submit"
+      variant="contained"
+      color={danger ? 'error' : 'primary'}
       disabled={pending}
-      className={cn(
-        actionClass,
-        plain && 'w-full',
-        danger && 'bg-destructive text-white hover:bg-destructive/90',
-      )}
+      fullWidth={plain}
+      size={plain ? 'large' : 'medium'}
+      sx={inline ? { height: 40, flexShrink: 0 } : undefined}
     >
       {pending ? 'Working...' : submitLabel}
-    </button>
+    </Button>
   );
+  const heading = (
+    <Typography id={id} variant="h3" component="h2" sx={card ? undefined : visuallyHidden}>
+      {title}
+    </Typography>
+  );
+
+  if (card)
+    return (
+      <Card
+        component="form"
+        action={action}
+        method="post"
+        onSubmit={submit}
+        aria-labelledby={id}
+        sx={danger ? { borderColor: 'error.main' } : undefined}
+      >
+        <Stack spacing={2.5} sx={{ p: 2.5 }}>
+          <Box>
+            {heading}
+            {description && (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                {description}
+              </Typography>
+            )}
+          </Box>
+          {children}
+          {feedback}
+        </Stack>
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            px: 2.5,
+            py: 1.5,
+            borderTop: 1,
+            borderColor: danger ? 'error.main' : 'divider',
+            bgcolor: 'action.hover',
+          }}
+        >
+          {button}
+        </Box>
+      </Card>
+    );
+
   return (
-    <form
+    <Box
+      component="form"
       action={action}
       method="post"
       onSubmit={submit}
       aria-labelledby={id}
-      className={cn(
-        plain && 'space-y-4',
-        inline && 'flex flex-wrap items-end gap-2',
-        card && 'overflow-hidden rounded-xl border bg-card',
-        card && danger && 'border-destructive/40',
-      )}
+      sx={
+        inline
+          ? { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 1 }
+          : { display: 'flex', flexDirection: 'column', gap: 2.5 }
+      }
     >
-      {card ? (
+      {heading}
+      {children}
+      {inline ? (
         <>
-          <div className="space-y-4 p-5">
-            <div className="space-y-1">
-              <h2 id={id} className="font-semibold">
-                {title}
-              </h2>
-              {description && <p className="text-sm text-muted-foreground">{description}</p>}
-            </div>
-            {children}
-            {feedback}
-          </div>
-          <div
-            className={cn(
-              'flex justify-end border-t px-5 py-3',
-              danger ? 'border-destructive/30 bg-destructive/5' : 'bg-muted/40',
-            )}
-          >
-            {button}
-          </div>
+          {button}
+          {feedback}
         </>
       ) : (
         <>
-          <h2 id={id} className="sr-only">
-            {title}
-          </h2>
-          {children}
-          {inline ? (
-            <>
-              {button}
-              {feedback}
-            </>
-          ) : (
-            <>
-              {feedback}
-              {button}
-            </>
-          )}
+          {feedback}
+          {button}
         </>
       )}
-    </form>
+    </Box>
   );
 }

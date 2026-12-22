@@ -1,5 +1,7 @@
-import { Fragment } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link as RouterLink, useLocation } from 'react-router';
+import MuiBreadcrumbs from '@mui/material/Breadcrumbs';
+import Link from '@mui/material/Link';
+import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, House } from 'lucide-react';
 import type { ExecutionDetails } from '@flowforge/shared-types';
@@ -58,40 +60,43 @@ export function Breadcrumbs() {
   delete crumbs[crumbs.length - 1]!.to;
 
   return (
-    <nav aria-label="Breadcrumb" className="mb-4">
-      <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-        <li>
+    <MuiBreadcrumbs
+      aria-label="Breadcrumb"
+      separator={<ChevronRight size={14} />}
+      sx={{ mb: 2, fontSize: '0.875rem' }}
+    >
+      <Link
+        component={RouterLink}
+        to="/"
+        color="text.secondary"
+        aria-label="Dashboard"
+        title="Dashboard"
+        sx={{ display: 'flex', '&:hover': { color: 'text.primary' } }}
+      >
+        <House size={16} aria-hidden />
+      </Link>
+      {crumbs.map((crumb, index) =>
+        crumb.to ? (
           <Link
-            to="/"
-            className="flex items-center rounded-sm hover:text-foreground"
-            aria-label="Dashboard"
-            title="Dashboard"
+            key={index}
+            component={RouterLink}
+            to={crumb.to}
+            color="text.secondary"
+            underline="hover"
           >
-            <House className="size-4" aria-hidden />
+            {crumb.label}
           </Link>
-        </li>
-        {crumbs.map((crumb, index) => (
-          <Fragment key={index}>
-            <li aria-hidden className="flex">
-              <ChevronRight className="size-3.5" />
-            </li>
-            <li className="min-w-0">
-              {crumb.to ? (
-                <Link to={crumb.to} className="hover:text-foreground">
-                  {crumb.label}
-                </Link>
-              ) : (
-                <span
-                  aria-current="page"
-                  className="block max-w-64 truncate font-medium text-foreground"
-                >
-                  {crumb.label}
-                </span>
-              )}
-            </li>
-          </Fragment>
-        ))}
-      </ol>
-    </nav>
+        ) : (
+          <Typography
+            key={index}
+            aria-current="page"
+            noWrap
+            sx={{ maxWidth: 260, fontSize: 'inherit', fontWeight: 500, color: 'text.primary' }}
+          >
+            {crumb.label}
+          </Typography>
+        ),
+      )}
+    </MuiBreadcrumbs>
   );
 }
