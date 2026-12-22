@@ -44,6 +44,9 @@ export function createAppTheme(mode: Theme): MuiTheme {
       info: { main: dark ? '#54b9ff' : '#0b6bcb' },
       action: { hover: alpha(dark ? '#ffffff' : '#000000', dark ? 0.06 : 0.04) },
     },
+    // Same widths as the Tailwind breakpoints the layouts were designed with (MUI's own
+    // defaults are wider: xl would be 1536px, which kept the editor and dashboard stacked).
+    breakpoints: { values: { xs: 0, sm: 640, md: 768, lg: 1024, xl: 1280 } },
     shape: { borderRadius: 4 },
     typography: {
       fontFamily: FONT,
