@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
+import { Breadcrumbs } from './breadcrumbs';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { cn } from '@/lib/utils';
@@ -127,6 +128,7 @@ export function AppShell() {
           ))}
         </nav>
         <main id="main-content" className="flex-1 px-4 py-6 md:px-8 md:py-8">
+          <Breadcrumbs />
           <Outlet />
         </main>
       </div>

@@ -50,9 +50,6 @@ export function WorkflowDetailPage() {
   const item = workflow.data?.data;
   return (
     <div className="space-y-6">
-      <Link to="/workflows" className="text-sm underline">
-        ← Back to workflows
-      </Link>
       {workflow.isPending && <p role="status">Loading workflow...</p>}
       {workflow.error && (
         <p role="alert" className="text-destructive">

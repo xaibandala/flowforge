@@ -67,21 +67,31 @@ export function Field({
   );
 }
 
-/** Native constraints run before submission; server/schema errors receive focus. */
+/**
+ * Native constraints run before submission; server/schema errors receive focus.
+ * Layouts: a card with a footer (default), `plain` for auth pages (no card, full-width button),
+ * or `inline` for one-row forms (fields and button side by side, title for screen readers).
+ */
 export function ActionForm({
   title,
+  description,
   action,
   submitLabel,
   children,
   onSubmit,
   plain = false,
+  inline = false,
+  danger = false,
 }: {
   title: string;
+  description?: ReactNode;
   action: string;
   submitLabel: string;
-  children: ReactNode;
-  /** No card and no visible title, with boxed messages and a full-width button (auth pages). */
+  children?: ReactNode;
   plain?: boolean;
+  inline?: boolean;
+  /** Destructive action: red border and button. */
+  danger?: boolean;
   onSubmit: (data: FormData, form: HTMLFormElement) => Promise<string | void>;
 }) {
   const id = useId();
@@ -106,18 +116,9 @@ export function ActionForm({
       setPending(false);
     }
   }
-  return (
-    <form
-      action={action}
-      method="post"
-      onSubmit={submit}
-      aria-labelledby={id}
-      className={plain ? 'space-y-4' : 'space-y-4 rounded-lg border bg-card p-5'}
-    >
-      <h2 id={id} className={plain ? 'sr-only' : 'text-lg font-semibold'}>
-        {title}
-      </h2>
-      {children}
+  const card = !plain && !inline;
+  const feedback = (
+    <>
       {error && (
         <p
           ref={errorRef}
@@ -125,6 +126,7 @@ export function ActionForm({
           role="alert"
           className={cn(
             'text-sm text-destructive',
+            inline && 'basis-full',
             plain && 'rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2',
           )}
         >
@@ -135,15 +137,81 @@ export function ActionForm({
         role="status"
         className={cn(
           'text-sm text-muted-foreground',
+          inline && 'basis-full',
           plain && message && 'rounded-md border bg-muted px-3 py-2 text-foreground',
           !message && 'sr-only',
         )}
       >
         {message}
       </p>
-      <button type="submit" disabled={pending} className={cn(actionClass, plain && 'w-full')}>
-        {pending ? 'Working...' : submitLabel}
-      </button>
+    </>
+  );
+  const button = (
+    <button
+      type="submit"
+      disabled={pending}
+      className={cn(
+        actionClass,
+        plain && 'w-full',
+        danger && 'bg-destructive text-white hover:bg-destructive/90',
+      )}
+    >
+      {pending ? 'Working...' : submitLabel}
+    </button>
+  );
+  return (
+    <form
+      action={action}
+      method="post"
+      onSubmit={submit}
+      aria-labelledby={id}
+      className={cn(
+        plain && 'space-y-4',
+        inline && 'flex flex-wrap items-end gap-2',
+        card && 'overflow-hidden rounded-xl border bg-card',
+        card && danger && 'border-destructive/40',
+      )}
+    >
+      {card ? (
+        <>
+          <div className="space-y-4 p-5">
+            <div className="space-y-1">
+              <h2 id={id} className="font-semibold">
+                {title}
+              </h2>
+              {description && <p className="text-sm text-muted-foreground">{description}</p>}
+            </div>
+            {children}
+            {feedback}
+          </div>
+          <div
+            className={cn(
+              'flex justify-end border-t px-5 py-3',
+              danger ? 'border-destructive/30 bg-destructive/5' : 'bg-muted/40',
+            )}
+          >
+            {button}
+          </div>
+        </>
+      ) : (
+        <>
+          <h2 id={id} className="sr-only">
+            {title}
+          </h2>
+          {children}
+          {inline ? (
+            <>
+              {button}
+              {feedback}
+            </>
+          ) : (
+            <>
+              {feedback}
+              {button}
+            </>
+          )}
+        </>
+      )}
     </form>
   );
 }

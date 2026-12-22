@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useBlocker, useParams } from 'react-router';
+import { useBlocker, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { builtInNodeTypes } from '@flowforge/nodes';
 import { hasPermission, type NodeExecutionStatusName } from '@flowforge/shared-types';
@@ -191,9 +191,6 @@ export function EditorPage() {
 
   return (
     <div className="space-y-4">
-      <Link to={`/workflows/${workflowId}`} className="text-sm underline">
-        Back to workflow
-      </Link>
       {workflow.isPending && <p role="status">Loading editor...</p>}
       {workflow.error && (
         <p role="alert" className="text-destructive">

@@ -100,10 +100,13 @@
   @supports (appearance: base-select) {
     @media (pointer: fine) {
       select,
+      .workspace-select,
       ::picker(select) {
         appearance: base-select;
       }
       select {
+        display: inline-flex;
+        align-items: center;
         cursor: pointer;
       }
       select::picker-icon {
