@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Chip, { type ChipProps } from '@mui/material/Chip';
+import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import Link from '@mui/material/Link';
@@ -28,33 +28,9 @@ import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { api } from '@/lib/api';
 import type { Tag, WorkflowSummary } from './types';
 import { CreateWorkflowDialog } from './create-workflow-dialog';
+import { WorkflowStatus } from './workflow-status';
 
 const selectSx = { width: { xs: '100%', md: 176 }, flexShrink: 0 };
-
-const STATUS_TONE: Record<WorkflowSummary['status'], ChipProps['color']> = {
-  ACTIVE: 'success',
-  INACTIVE: 'warning',
-  DRAFT: 'info',
-  ARCHIVED: 'default',
-};
-
-function WorkflowStatus({ workflow }: { workflow: WorkflowSummary }) {
-  const status = workflow.status;
-  return (
-    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
-      <Chip
-        variant="outlined"
-        color={STATUS_TONE[status]}
-        label={status.charAt(0) + status.slice(1).toLowerCase()}
-      />
-      {workflow.hasUnpublishedChanges && (
-        <Typography component="span" variant="caption" color="text.secondary">
-          Unpublished changes
-        </Typography>
-      )}
-    </Box>
-  );
-}
 
 function TagDot({ color, size = 8 }: { color: string; size?: number }) {
   return (

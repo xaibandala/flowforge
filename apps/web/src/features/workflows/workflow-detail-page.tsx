@@ -5,6 +5,7 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
+import Divider from '@mui/material/Divider';
 import Checkbox from '@mui/material/Checkbox';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
@@ -13,13 +14,16 @@ import FormLabel from '@mui/material/FormLabel';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { hasPermission } from '@flowforge/shared-types';
-import { ActionForm, Field } from '@/components/common/forms';
+import { Archive, ArchiveRestore, PenLine, Trash2, Upload } from 'lucide-react';
+import { ActionForm, Field, visuallyHidden } from '@/components/common/forms';
 import { PageHeader } from '@/components/common/page-header';
+import { ListSkeleton } from '@/components/ui/skeleton';
 import { useWorkspace } from '@/features/workspaces/workspace-provider';
 import { api } from '@/lib/api';
 import type { Tag, Workflow } from './types';
 import { tagOptionSx } from './create-workflow-dialog';
 import { VersionHistoryDrawer } from './version-history-drawer';
+import { WorkflowStatus } from './workflow-status';
 
 export function WorkflowDetailPage() {
   const { workflowId } = useParams();
@@ -63,30 +67,38 @@ export function WorkflowDetailPage() {
   const item = workflow.data?.data;
   return (
     <Stack spacing={3}>
-      {workflow.isPending && <Typography role="status">Loading workflow...</Typography>}
+      {workflow.isLoading && <ListSkeleton label="Loading workflow..." rows={4} />}
       {workflow.error && <Alert severity="error">{workflow.error.message}</Alert>}
       {item && (
         <>
           <PageHeader
             title={item.name}
-            description={
-              <>
-                {item.status} · Draft revision {item.draftRevision}
-                {item.publishedVersion
-                  ? ` · Published v${item.publishedVersion.versionNumber}`
-                  : ''}
-              </>
+            description={item.description || undefined}
+            actions={
+              <Button
+                component={RouterLink}
+                to={`/workflows/${workflowId}/edit`}
+                variant="contained"
+                startIcon={<PenLine size={16} />}
+              >
+                Open visual editor
+              </Button>
             }
           />
-          <Typography role="status" variant="body2">
-            {notice}
-          </Typography>
+          {/* Live region stays mounted (so updates are announced) but takes no space when empty. */}
+          <Box role="status" sx={notice ? undefined : visuallyHidden}>
+            {notice && (
+              <Alert severity="info" onClose={() => setNotice('')}>
+                {notice}
+              </Alert>
+            )}
+          </Box>
           <Box
             sx={{
               display: 'grid',
               gap: 3,
               alignItems: 'start',
-              gridTemplateColumns: { xs: '1fr', xl: '1fr 1fr' },
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 300px' },
             }}
           >
             {canWrite && tags.isPending && <Typography role="status">Loading tags...</Typography>}
@@ -152,18 +164,40 @@ export function WorkflowDetailPage() {
                 )}
               </ActionForm>
             )}
-            <Card component="section" aria-labelledby="actions-heading" sx={{ p: 2.5 }}>
-              <Typography id="actions-heading" variant="h2" sx={{ mb: 2 }}>
-                Actions
-              </Typography>
-              <Stack spacing={1.5} sx={{ alignItems: 'flex-start' }}>
-                <Button
-                  component={RouterLink}
-                  to={`/workflows/${workflowId}/edit`}
-                  variant="contained"
+            <Card component="section" aria-labelledby="actions-heading">
+              <Box sx={{ p: 2.5 }}>
+                <Typography id="actions-heading" variant="h2" sx={{ mb: 2 }}>
+                  Overview
+                </Typography>
+                <Box
+                  component="dl"
+                  sx={{
+                    m: 0,
+                    display: 'grid',
+                    gridTemplateColumns: 'auto 1fr',
+                    columnGap: 2,
+                    rowGap: 1.25,
+                    alignItems: 'center',
+                    '& dt': { color: 'text.secondary', typography: 'body2' },
+                    '& dd': { m: 0, typography: 'body2', fontWeight: 600, textAlign: 'right' },
+                  }}
                 >
-                  Open visual editor
-                </Button>
+                  <dt>Status</dt>
+                  <dd>
+                    <WorkflowStatus workflow={item} />
+                  </dd>
+                  <dt>Published</dt>
+                  <dd>
+                    {item.publishedVersion
+                      ? `Version ${item.publishedVersion.versionNumber}`
+                      : 'Not yet'}
+                  </dd>
+                  <dt>Draft revision</dt>
+                  <dd>{item.draftRevision}</dd>
+                </Box>
+              </Box>
+              <Divider />
+              <Stack spacing={1} sx={{ p: 2.5 }}>
                 <VersionHistoryDrawer
                   base={base}
                   workspaceId={workspace!.id}
@@ -179,6 +213,7 @@ export function WorkflowDetailPage() {
                 {canPublish && item.status !== 'ARCHIVED' && (
                   <Button
                     variant="contained"
+                    startIcon={<Upload size={16} />}
                     disabled={busy || !item.hasUnpublishedChanges}
                     onClick={() =>
                       void act(
@@ -197,6 +232,14 @@ export function WorkflowDetailPage() {
                 {canPublish && (
                   <Button
                     variant="outlined"
+                    color="inherit"
+                    startIcon={
+                      item.status === 'ARCHIVED' ? (
+                        <ArchiveRestore size={16} />
+                      ) : (
+                        <Archive size={16} />
+                      )
+                    }
                     disabled={busy}
                     onClick={() =>
                       void act(
@@ -211,24 +254,39 @@ export function WorkflowDetailPage() {
                     {item.status === 'ARCHIVED' ? 'Restore workflow' : 'Archive workflow'}
                   </Button>
                 )}
-                {canWrite && item.status !== 'ACTIVE' && (
-                  <Button
-                    variant="outlined"
-                    color="error"
-                    disabled={busy}
-                    onClick={() => {
-                      if (!window.confirm(`Permanently delete ${item.name} and all its versions?`))
-                        return;
-                      void act(async () => {
-                        await api(base, { method: 'DELETE' });
-                        void navigate('/workflows');
-                      }, 'Workflow deleted.');
-                    }}
-                  >
-                    Delete workflow
-                  </Button>
-                )}
               </Stack>
+              {canWrite && item.status !== 'ACTIVE' && (
+                <>
+                  <Divider />
+                  <Box sx={{ p: 2.5 }}>
+                    <Typography variant="h3" sx={{ color: 'error.main', mb: 0.5 }}>
+                      Danger zone
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                      Deletes the workflow, its versions and its run history.
+                    </Typography>
+                    <Button
+                      fullWidth
+                      variant="outlined"
+                      color="error"
+                      startIcon={<Trash2 size={16} />}
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          !window.confirm(`Permanently delete ${item.name} and all its versions?`)
+                        )
+                          return;
+                        void act(async () => {
+                          await api(base, { method: 'DELETE' });
+                          void navigate('/workflows');
+                        }, 'Workflow deleted.');
+                      }}
+                    >
+                      Delete workflow
+                    </Button>
+                  </Box>
+                </>
+              )}
             </Card>
           </Box>
         </>
