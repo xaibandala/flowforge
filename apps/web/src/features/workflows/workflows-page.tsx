@@ -203,7 +203,7 @@ export function WorkflowsPage() {
       <p role="status" className={notice ? 'text-sm' : 'sr-only'}>
         {notice}
       </p>
-      {workflows.isPending && <ListSkeleton label="Loading workflows..." />}
+      {workflows.isLoading && <ListSkeleton label="Loading workflows..." />}
       {workflows.error && (
         <p role="alert" className="text-destructive">
           {workflows.error.message}
@@ -291,21 +291,23 @@ export function WorkflowsPage() {
                     </td>
                   </tr>
                 ))}
-                {meta.total === 0 && (
+                {workflows.data.data.length === 0 && (
                   <tr>
                     <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">
-                      {filtered
-                        ? 'No workflows match these filters.'
-                        : canWrite
-                          ? 'No workflows yet. Create one to get started.'
-                          : 'No workflows yet.'}
+                      {meta.total > 0
+                        ? 'No workflows on this page.'
+                        : filtered
+                          ? 'No workflows match these filters.'
+                          : canWrite
+                            ? 'No workflows yet. Create one to get started.'
+                            : 'No workflows yet.'}
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-          {pages > 1 && (
+          {(pages > 1 || page > 1) && (
             <nav
               aria-label="Pagination"
               className="flex items-center justify-between gap-3 text-sm text-muted-foreground"
@@ -354,7 +356,8 @@ function TagsPanel({
   onDelete: (tag: Tag) => void;
   onClose: () => void;
 }) {
-  const [editing, setEditing] = useState<Tag | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = tags.find((tag) => tag.id === editingId) ?? null;
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
 
@@ -370,7 +373,7 @@ function TagsPanel({
       if (editing) await api(base + '/tags/' + editing.id, { method: 'PATCH', body });
       else await api(base + '/tags', { method: 'POST', body });
       form.reset();
-      setEditing(null);
+      setEditingId(null);
       await onChanged();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The request failed.');
@@ -394,7 +397,7 @@ function TagsPanel({
         </Button>
       </div>
       <form
-        key={editing?.id ?? 'new'}
+        key={editing ? editing.id + editing.name + editing.color : 'new'}
         onSubmit={submit}
         aria-label={editing ? 'Edit tag ' + editing.name : 'Create tag'}
         className="flex flex-wrap items-end gap-2"
@@ -423,7 +426,7 @@ function TagsPanel({
           {pending ? 'Working...' : editing ? 'Save tag' : 'Create tag'}
         </Button>
         {editing && (
-          <Button type="button" variant="ghost" className="h-10" onClick={() => setEditing(null)}>
+          <Button type="button" variant="ghost" className="h-10" onClick={() => setEditingId(null)}>
             Cancel editing
           </Button>
         )}
@@ -451,7 +454,7 @@ function TagsPanel({
                 size="icon"
                 className="size-7"
                 aria-label={'Edit ' + tag.name}
-                onClick={() => setEditing(tag)}
+                onClick={() => setEditingId(tag.id)}
               >
                 <Pencil className="size-3.5" />
               </Button>

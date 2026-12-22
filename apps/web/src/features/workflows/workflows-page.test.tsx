@@ -115,4 +115,27 @@ describe('WorkflowsPage', () => {
     await user.click(within(tags).getByRole('button', { name: 'Delete Finance' }));
     expect(await screen.findByText('Tag is in use.')).toBeInTheDocument();
   });
+
+  it('closes the edit form when the tag being edited is deleted', async () => {
+    let tagList = [tag];
+    apiMock.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (options?.method === 'DELETE') {
+        tagList = [];
+        return undefined;
+      }
+      if (path.endsWith('/tags')) return { data: tagList };
+      return { data: [], meta: { page: 1, pageSize: 20, total: 0 } };
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Manage tags' }));
+    const tags = await screen.findByRole('region', { name: 'Tags' });
+    await user.click(within(tags).getByRole('button', { name: 'Edit Finance' }));
+    expect(await screen.findByRole('button', { name: 'Save tag' })).toBeInTheDocument();
+
+    await user.click(within(tags).getByRole('button', { name: 'Delete Finance' }));
+    expect(await screen.findByText('Tag deleted.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save tag' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create tag' })).toBeInTheDocument();
+  });
 });

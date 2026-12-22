@@ -85,7 +85,7 @@ export function CredentialsPage() {
           Could not load credentials.
         </p>
       )}
-      {list.isPending && <ListSkeleton label="Loading credentials..." rows={3} />}
+      {list.isLoading && <ListSkeleton label="Loading credentials..." rows={3} />}
       {list.isSuccess && total === 0 && (
         <p className="rounded-lg border bg-card p-6 text-muted-foreground">
           No credentials yet. Add one to use SMTP or authenticated HTTP requests in workflows.

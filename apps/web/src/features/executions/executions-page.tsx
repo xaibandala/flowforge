@@ -150,7 +150,7 @@ export function ExecutionsPage() {
         <p role="alert" className="text-sm text-destructive">
           Could not load executions.
         </p>
-      ) : history.isPending ? (
+      ) : history.isLoading ? (
         <ListSkeleton label="Loading executions…" rows={8} />
       ) : rows.length === 0 ? (
         <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
